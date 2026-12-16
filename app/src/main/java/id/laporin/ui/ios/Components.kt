@@ -1,9 +1,7 @@
 package id.laporin.ui.ios
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -86,9 +85,11 @@ fun IosPage(
                 .padding(horizontal = 8.dp),
         ) {
             Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) { leading?.invoke(this) }
-            AnimatedVisibility(collapsed, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
-                Text(title, style = IosType.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            val titleAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "navTitle")
+            Text(
+                title, style = IosType.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 72.dp).alpha(titleAlpha),
+            )
             Row(
                 Modifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
