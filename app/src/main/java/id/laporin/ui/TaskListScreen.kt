@@ -12,11 +12,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +53,9 @@ fun TaskListScreen(
     onOpen: (Task) -> Unit,
     onToggle: (Task) -> Unit,
     onReport: () -> Unit,
+    onMic: () -> Unit,
+    onTypeCommand: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val shown = tasks.filter {
@@ -65,12 +72,21 @@ fun TaskListScreen(
             TopAppBar(
                 title = { Text("Laporin") },
                 actions = {
+                    IconButton(onClick = onTypeCommand) { Icon(Icons.Filled.Keyboard, contentDescription = "Ketik perintah") }
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Pengaturan") }
                     IconButton(onClick = onReport) { Icon(Icons.Filled.Share, contentDescription = "Laporan mingguan") }
                 },
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Task") })
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Tambah task") }
+                ExtendedFloatingActionButton(
+                    onClick = onMic,
+                    icon = { Icon(Icons.Filled.Mic, null) },
+                    text = { Text("Bicara") },
+                )
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -81,7 +97,7 @@ fun TaskListScreen(
             }
             if (shown.isEmpty()) {
                 Text(
-                    "Belum ada task. Tekan tombol + untuk menambah.",
+                    "Belum ada task. Tekan Bicara lalu ucapkan, misalnya: tambahin task di IAI, proyek IAI Lounge, target besok, redesign halaman login.",
                     modifier = Modifier.padding(24.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
