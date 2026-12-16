@@ -12,7 +12,20 @@
           "package_name": "id.laporin"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "853884033739-dvjosn07rkg46fog9dn5lp793f89np70.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.laporin",
+            "certificate_hash": "b8bad32d2f1134b1e2d0773648350d5468a32ff2"
+          }
+        },
+        {
+          "client_id": "853884033739-m44gpdfch1h0luunr0gl67kpo91n4k4d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBePLs-l3s_c4OZUOEIklKHVQioSnNZv1w"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "853884033739-m44gpdfch1h0luunr0gl67kpo91n4k4d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
