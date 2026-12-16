@@ -3,6 +3,7 @@ package id.laporin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.widget.Toast
@@ -84,8 +85,8 @@ private fun LaporinNav() {
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
-            val text = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!text.isNullOrBlank()) vm.processCommand(text)
+            val all = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).orEmpty().filter { it.isNotBlank() }
+            if (all.isNotEmpty()) vm.processCommand(all.first(), all.drop(1))
         }
     }
     val needKey = {
@@ -99,6 +100,10 @@ private fun LaporinNav() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan perintah, mis. tambahin task di IAI…")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(vm.biasingWords()))
+                }
             }
             try {
                 speech.launch(intent)
@@ -128,7 +133,7 @@ private fun LaporinNav() {
                             onOpen = { nav.navigate("meeting/${it.id}") },
                         )
                         2 -> ReportTab(reportText = vm.buildReport())
-                        else -> SettingsTab(settings = vm.settings, sync = app.sync)
+                        else -> SettingsTab(settings = vm.settings, sync = app.sync, vm = vm)
                     }
                 }
                 IosTabBar(TABS, tab) { tab = it }

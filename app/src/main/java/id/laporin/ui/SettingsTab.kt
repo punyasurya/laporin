@@ -19,6 +19,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import id.laporin.BuildConfig
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import id.laporin.ui.ios.IosAlert
+import id.laporin.ui.ios.IosTextButton
 import id.laporin.ai.Settings
 import id.laporin.sync.CloudSync
 import id.laporin.sync.GoogleSignIn
@@ -30,14 +37,28 @@ import id.laporin.ui.ios.IosType
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsTab(settings: Settings, sync: CloudSync) {
+fun SettingsTab(settings: Settings, sync: CloudSync, vm: TaskViewModel) {
+    val context = LocalContext.current
+    val importPreview by vm.importPreview.collectAsState()
+    val importMessage by vm.importMessage.collectAsState()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (text != null) vm.readImport(text)
+        }
+    }
     val c = Ios.colors
     val user by sync.user.collectAsState()
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var signInError by remember { mutableStateOf<String?>(null) }
     var key by remember { mutableStateOf(settings.apiKey) }
     var model by remember { mutableStateOf(settings.model) }
+
+    importPreview?.let { items ->
+        ImportDialog(items, onConfirm = { vm.confirmImport(it) }, onCancel = { vm.cancelImport() })
+    }
 
     IosPage(title = "Pengaturan") {
         item {
@@ -90,6 +111,17 @@ fun SettingsTab(settings: Settings, sync: CloudSync) {
             }
         }
         item {
+            IosSection(
+                header = "Impor",
+                footer = importMessage ?: "Di ProjTree buka Rekap, tekan \u201CEkspor ke Laporin\u201D, lalu pilih file JSON-nya di sini. Impor ulang aman, tidak membuat task dobel.",
+            ) {
+                IosRow("Impor dari ProjTree", titleColor = c.blue, chevron = true, divider = false, onClick = {
+                    vm.clearImportMessage()
+                    picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                })
+            }
+        }
+        item {
             IosSection(header = "Tentang") {
                 IosRow("Versi", value = BuildConfig.VERSION_NAME, divider = false)
             }
@@ -97,3 +129,23 @@ fun SettingsTab(settings: Settings, sync: CloudSync) {
     }
 }
 
+@Composable
+private fun ImportDialog(items: List<id.laporin.importer.ProjTreeItem>, onConfirm: (Boolean) -> Unit, onCancel: () -> Unit) {
+    val open = items.count { !it.isDone }
+    IosAlert(
+        title = "Impor dari ProjTree",
+        onDismiss = onCancel,
+        confirm = {
+            Column(horizontalAlignment = Alignment.End) {
+                IosTextButton("Yang belum selesai ($open)", { onConfirm(true) }, bold = true)
+                IosTextButton("Semua catatan (${items.size})", { onConfirm(false) })
+                IosTextButton("Batal", onCancel)
+            }
+        },
+    ) {
+        Text(
+            "Ditemukan ${items.size} catatan dari ${items.map { it.project }.distinct().size} proyek, $open di antaranya belum selesai.",
+            style = IosType.body, color = Ios.colors.label,
+        )
+    }
+}

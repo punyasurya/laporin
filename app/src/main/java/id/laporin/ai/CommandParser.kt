@@ -23,6 +23,17 @@ data class ParseResult(val actions: List<VoiceAction>, val message: String)
 /** Membuat prompt untuk Enrai dan mengurai jawabannya. Tanpa I/O supaya mudah diuji. */
 object CommandParser {
 
+    /** Kata kunci untuk membiaskan pengenal suara Android ke istilah kerja. */
+    val COMMON_WORDS = listOf(
+        "task", "tasknya", "done", "on progress", "progress", "selesai", "target", "deadline",
+        "proyek", "project", "klien", "client", "bug fix", "fix", "API", "UI", "UX", "meeting", "MoM", "release",
+    )
+
+    /** Pesan user: hasil dengar utama + alternatif dari pengenal suara. */
+    fun userMessage(heard: String, alternatives: List<String>): String =
+        if (alternatives.isEmpty()) heard
+        else heard + "\n\n(Kemungkinan dengar lain: " + alternatives.joinToString(" | ") + ")"
+
     fun systemPrompt(today: LocalDate, tasks: List<Task>): String {
         val dayName = today.format(DateTimeFormatter.ofPattern("EEEE", Locale("id", "ID")))
         val known = tasks.map { it.client.trim() to it.project.trim() }.distinct()
@@ -36,6 +47,11 @@ object CommandParser {
         return """
 Kamu adalah sekretaris pribadi yang mengubah perintah lisan berbahasa Indonesia menjadi aksi pada daftar task.
 Hari ini $dayName, ${today} (format YYYY-MM-DD). Hitung tanggal relatif seperti "besok", "lusa", "Jumat ini", "minggu depan", "akhir bulan" dari tanggal ini.
+
+Teks berasal dari speech-to-text Android sehingga sering salah dengar, terutama istilah Inggris.
+Tafsirkan sesuai konteks kerja: "tas", "tes", "test", "tasnya", "tesk", "tak" biasanya berarti "task";
+"dan"/"don" bisa berarti "done"; "on proses"/"on progres" = "on progress"; "deadline"/"dedlen" = tenggat.
+Bila diberi beberapa kemungkinan dengar, pilih yang paling masuk akal.
 
 Struktur data: Klien -> Proyek -> Task. Contoh: "tambahin task di IAI, proyek IAI Lounge" berarti klien "IAI", proyek "IAI Lounge".
 Pakai ejaan nama klien/proyek yang sudah ada bila cocok (abaikan beda huruf besar/kecil atau salah dengar ringan).

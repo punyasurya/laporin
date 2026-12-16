@@ -11,6 +11,8 @@ import id.laporin.ai.Settings
 import id.laporin.ai.VoiceAction
 import id.laporin.data.Task
 import id.laporin.data.TaskStatus
+import id.laporin.importer.ProjTreeImport
+import id.laporin.importer.ProjTreeItem
 import id.laporin.report.ReportBuilder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,14 +52,20 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         .map { it.project.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
 
     /** Kirim teks perintah (hasil dikte atau ketikan) ke Enrai untuk diurai jadi aksi. */
-    fun processCommand(text: String) {
+    /** Kata yang sering dipakai, supaya pengenal suara lebih peka (mis. "task", nama proyek). */
+    fun biasingWords(): List<String> =
+        (CommandParser.COMMON_WORDS + clients() + tasks.value.map { it.project.trim() }.filter { it.isNotEmpty() }.distinct())
+            .distinct().take(100)
+
+    fun processCommand(text: String, alternatives: List<String> = emptyList()) {
         if (text.isBlank()) return
         voice.value = VoiceUi.Loading(text)
         viewModelScope.launch {
             voice.value = try {
                 val all = repo.all()
                 val body = CommandParser.requestBody(
-                    settings.model, CommandParser.systemPrompt(LocalDate.now(), all), text,
+                    settings.model, CommandParser.systemPrompt(LocalDate.now(), all),
+                    CommandParser.userMessage(text, alternatives),
                 )
                 val content = CommandParser.extractContent(enrai.complete(body))
                 VoiceUi.Ready(text, CommandParser.parse(content, all))
@@ -85,4 +93,34 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissVoice() { voice.value = VoiceUi.Idle }
+
+    // ---- Impor dari ProjTree ----
+    val importPreview = MutableStateFlow<List<ProjTreeItem>?>(null)
+    val importMessage = MutableStateFlow<String?>(null)
+
+    fun readImport(text: String) {
+        try {
+            val items = ProjTreeImport.parse(text)
+            if (items.isEmpty()) importMessage.value = "File tidak berisi catatan."
+            else importPreview.value = items
+        } catch (e: Exception) {
+            importMessage.value = "Gagal membaca file: ${e.message ?: e}"
+        }
+    }
+
+    fun confirmImport(onlyOpen: Boolean) {
+        val items = importPreview.value ?: return
+        importPreview.value = null
+        viewModelScope.launch {
+            val chosen = if (onlyOpen) items.filter { !it.isDone } else items
+            chosen.forEach { item ->
+                val existing = repo.get(ProjTreeImport.ID_PREFIX + item.id)
+                repo.save(ProjTreeImport.toTask(item, existing))
+            }
+            importMessage.value = "${chosen.size} task berhasil diimpor dari ProjTree."
+        }
+    }
+
+    fun cancelImport() { importPreview.value = null }
+    fun clearImportMessage() { importMessage.value = null }
 }
