@@ -1,0 +1,60 @@
+package id.laporin.report
+
+import id.laporin.data.Task
+import id.laporin.data.TaskStatus
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ReportBuilderTest {
+    private val now = 1_000_000_000_000L
+    private val day = 24L * 60 * 60 * 1000
+
+    private fun done(project: String, title: String, ago: Long = day) =
+        Task(project = project, title = title, status = TaskStatus.DONE, completedAt = now - ago, createdAt = now - ago - 1)
+
+    private fun prog(project: String, title: String, created: Long = 0) =
+        Task(project = project, title = title, createdAt = now - 100 * day + created)
+
+    @Test
+    fun matchesWhatsappFormat() {
+        val tasks = listOf(
+            done("Aplikasi Keuangan (FINAI)", "Bug Fix modul POS"),
+            done("IAI Lounge", "Memindahkan function API ke dalam masing-masing controller"),
+            prog("IAI Lounge", "Meredesign UX dan UI keseluruhan aplikasi", 1),
+            prog("IAI Lounge", "Meningkatkan Framerate aplikasi", 2),
+            done("", "Pembuatan platform formulir dan survey"),
+            prog("", "Setup formulir pendaftaran"),
+            done("IAI Lounge", "Task lama", ago = 10 * day),
+        )
+        val expected = """
+            Aplikasi Keuangan (FINAI):
+            Done:
+            * Bug Fix modul POS
+
+            ———
+
+            IAI Lounge:
+            Done:
+            * Memindahkan function API ke dalam masing-masing controller
+
+            On Progress:
+            * Meredesign UX dan UI keseluruhan aplikasi
+            * Meningkatkan Framerate aplikasi
+
+            ———
+
+            Lain-lain:
+            Done:
+            * Pembuatan platform formulir dan survey
+
+            On Progress:
+            * Setup formulir pendaftaran
+        """.trimIndent()
+        assertEquals(expected, ReportBuilder.build(tasks, now))
+    }
+
+    @Test
+    fun emptyWhenNothingRelevant() {
+        assertEquals("", ReportBuilder.build(listOf(done("X", "lama", ago = 30 * day)), now))
+    }
+}
