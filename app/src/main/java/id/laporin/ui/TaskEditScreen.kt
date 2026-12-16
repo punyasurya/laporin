@@ -30,6 +30,8 @@ import java.time.LocalDate
 @Composable
 fun TaskEditScreen(
     original: Task?,
+    prefillClient: String = "",
+    prefillProject: String = "",
     clientSuggestions: List<String>,
     projectSuggestions: (String) -> List<String>,
     onSave: (Task) -> Unit,
@@ -37,8 +39,8 @@ fun TaskEditScreen(
     onBack: () -> Unit,
 ) {
     val c = Ios.colors
-    var client by remember { mutableStateOf(original?.client ?: "") }
-    var project by remember { mutableStateOf(original?.project ?: "") }
+    var client by remember { mutableStateOf(original?.client ?: prefillClient) }
+    var project by remember { mutableStateOf(original?.project ?: prefillProject) }
     var title by remember { mutableStateOf(original?.title ?: "") }
     var status by remember { mutableStateOf(original?.status ?: TaskStatus.ON_PROGRESS) }
     var due by remember { mutableStateOf(original?.dueEpochDay) }

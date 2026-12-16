@@ -3,6 +3,7 @@ package id.laporin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -34,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import id.laporin.ui.MeetingScreen
@@ -121,7 +124,9 @@ private fun LaporinNav() {
                     when (tab) {
                         0 -> TasksTab(
                             tasks = tasks,
-                            onAdd = { nav.navigate("edit/new") },
+                            onAdd = { c, p ->
+                                nav.navigate("edit/new?client=${Uri.encode(c ?: "")}&project=${Uri.encode(p ?: "")}")
+                            },
                             onOpen = { nav.navigate("edit/${it.id}") },
                             onToggle = { vm.toggleDone(it) },
                             onMic = startListening,
@@ -139,11 +144,19 @@ private fun LaporinNav() {
                 IosTabBar(TABS, tab) { tab = it }
             }
         }
-        composable("edit/{id}") { entry ->
+        composable(
+            "edit/{id}?client={client}&project={project}",
+            arguments = listOf(
+                navArgument("client") { type = NavType.StringType; defaultValue = "" },
+                navArgument("project") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
             val id = entry.arguments?.getString("id")
             val original = tasks.firstOrNull { it.id == id }
             TaskEditScreen(
                 original = original,
+                prefillClient = entry.arguments?.getString("client").orEmpty(),
+                prefillProject = entry.arguments?.getString("project").orEmpty(),
                 clientSuggestions = vm.clients(),
                 projectSuggestions = { vm.projects(it) },
                 onSave = { vm.save(it); nav.popBackStack() },

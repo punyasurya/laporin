@@ -1,11 +1,28 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M38,32h32a4,4 0,0 1,4 4v40a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-40a4,4 0,0 1,4 -4z"/>
-    <path android:fillColor="#1E5EFF"
-        android:pathData="M46,28h16a2,2 0,0 1,2 2v6h-20v-6a2,2 0,0 1,2 -2z"/>
-    <path android:strokeColor="#1E5EFF" android:strokeWidth="5"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M43,56l8,8l15,-16"/>
+    <group android:scaleX="0.8" android:scaleY="0.8" android:translateX="10.8" android:translateY="12.4">
+        <!-- Papan laporan -->
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M41,27H67A8,8 0,0 1,75 35V73A8,8 0,0 1,67 81H41A8,8 0,0 1,33 73V35A8,8 0,0 1,41 27Z" />
+        <path android:fillColor="#BFD3FF"
+            android:pathData="M49.5,23H58.5A4.5,4.5 0,0 1,58.5 32H49.5A4.5,4.5 0,0 1,49.5 23Z" />
+        <!-- Centang -->
+        <path android:strokeColor="#3B6CF5" android:strokeWidth="5"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M41,46L46,51L55,42" />
+        <path android:fillColor="#C9D6F5"
+            android:pathData="M61,45H66A2,2 0,0 1,66 49H61A2,2 0,0 1,61 45Z" />
+        <path android:strokeColor="#C9D6F5" android:strokeWidth="4" android:strokeLineCap="round"
+            android:pathData="M42,63H67" />
+        <path android:strokeColor="#C9D6F5" android:strokeWidth="4" android:strokeLineCap="round"
+            android:pathData="M42,71H59" />
+        <!-- Lencana mikrofon -->
+        <path android:fillColor="#FF9500" android:strokeColor="#FFFFFF" android:strokeWidth="3"
+            android:pathData="M73,61A12,12 0,1 1,73 85A12,12 0,1 1,73 61Z" />
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M73,66A3,3 0,0 1,76 69V73A3,3 0,0 1,70 73V69A3,3 0,0 1,73 66Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"
+            android:pathData="M67.5,73A5.5,5.5 0,0 0,78.5 73M73,78.5V81" />
+    </group>
 </vector>
