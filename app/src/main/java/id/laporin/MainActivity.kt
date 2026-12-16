@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Groups
@@ -40,6 +41,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import id.laporin.ui.CalendarTab
 import id.laporin.ui.MeetingScreen
 import id.laporin.ui.MeetingViewModel
 import id.laporin.ui.MeetingsTab
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
 private val TABS = listOf(
     TabItem("Task", Icons.Rounded.CheckCircle),
+    TabItem("Kalender", Icons.Rounded.CalendarMonth),
     TabItem("Meeting", Icons.Rounded.Groups),
     TabItem("Laporan", Icons.Rounded.Description),
     TabItem("Pengaturan", Icons.Rounded.Settings),
@@ -94,7 +97,7 @@ private fun LaporinNav() {
     }
     val needKey = {
         Toast.makeText(context, "Isi kunci API Enrai dulu di Pengaturan", Toast.LENGTH_LONG).show()
-        tab = 3
+        tab = 4
     }
     val startListening = {
         if (vm.settings.apiKey.isBlank()) needKey()
@@ -133,13 +136,19 @@ private fun LaporinNav() {
                             onMic = startListening,
                             onTypeCommand = { typing = true },
                         )
-                        1 -> MeetingsTab(
+                        1 -> CalendarTab(
+                            tasks = tasks,
+                            onOpen = { nav.navigate("edit/${it.id}") },
+                            onToggle = { vm.toggleDone(it) },
+                            onAddOn = { day -> nav.navigate("edit/new?due=$day") },
+                        )
+                        2 -> MeetingsTab(
                             meetings = meetings,
                             onDelete = { meetingVm.deleteMeeting(it) },
                             onNew = { nav.navigate("meeting/new") },
                             onOpen = { nav.navigate("meeting/${it.id}") },
                         )
-                        2 -> ReportTab(reportText = vm.buildReport())
+                        3 -> ReportTab(vm)
                         else -> SettingsTab(settings = vm.settings, sync = app.sync, vm = vm)
                     }
                 }
@@ -147,8 +156,9 @@ private fun LaporinNav() {
             }
         }
         composable(
-            "edit/{id}?client={client}&project={project}",
+            "edit/{id}?client={client}&project={project}&due={due}",
             arguments = listOf(
+                navArgument("due") { type = NavType.LongType; defaultValue = -1L },
                 navArgument("client") { type = NavType.StringType; defaultValue = "" },
                 navArgument("project") { type = NavType.StringType; defaultValue = "" },
             ),
@@ -159,6 +169,7 @@ private fun LaporinNav() {
                 original = original,
                 prefillClient = entry.arguments?.getString("client").orEmpty(),
                 prefillProject = entry.arguments?.getString("project").orEmpty(),
+                prefillDue = entry.arguments?.getLong("due")?.takeIf { it >= 0 },
                 clientSuggestions = vm.clients(),
                 projectSuggestions = { vm.projects(it) },
                 onSave = { vm.save(it); nav.popBackStack() },

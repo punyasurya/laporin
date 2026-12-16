@@ -58,3 +58,39 @@ class ReportBuilderTest {
         assertEquals("", ReportBuilder.build(listOf(done("X", "lama", ago = 30 * day)), now))
     }
 }
+
+class ReportStyleTest {
+    private val now = 1_000_000_000_000L
+    private val day = 24L * 60 * 60 * 1000
+
+    @Test
+    fun styledReportWithClientGroupingAndExclusion() {
+        val tasks = listOf(
+            Task(client = "IAI", project = "IAI Lounge", title = "Redesign UI", createdAt = 1),
+            Task(client = "IAI", project = "FINAI", title = "Bug Fix POS", status = TaskStatus.DONE, completedAt = now - day),
+            Task(client = "Pribadi", project = "Blog", title = "Tulis artikel", createdAt = 2),
+        )
+        val style = ReportStyle(
+            groupByClient = true, boldProject = true, sectionStyle = LabelStyle.BOLD,
+            labels = SectionLabels.ID, bullet = Bullet.NUMBER, excludedClients = setOf("Pribadi"),
+        )
+        val expected = """
+            *IAI*
+
+            *FINAI:*
+            *Selesai:*
+            1. Bug Fix POS
+
+            *IAI Lounge:*
+            *Dalam Proses:*
+            1. Redesign UI
+        """.trimIndent()
+        assertEquals(expected, ReportBuilder.build(tasks, now, style = style))
+    }
+
+    @Test
+    fun styleRoundTripsThroughJson() {
+        val s = ReportStyle(showTitle = true, bullet = Bullet.DOT, excludedClients = setOf("A", "B"))
+        assertEquals(s, ReportStyle.fromJson(s.toJson()))
+    }
+}

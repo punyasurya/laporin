@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import id.laporin.data.Task
 import id.laporin.data.TaskStatus
 import id.laporin.report.MISC_PROJECT
+import id.laporin.report.NO_CLIENT
+import id.laporin.report.clientKey
+import id.laporin.report.projectKey
 import id.laporin.ui.ios.Ios
 import id.laporin.ui.ios.IosBackButton
 import id.laporin.ui.ios.IosCheckCircle
@@ -67,7 +70,6 @@ import id.laporin.ui.ios.IosType
 import java.time.LocalDate
 import kotlin.math.abs
 
-const val NO_CLIENT = "Tanpa Klien"
 private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
 
 private val PALETTE = listOf(
@@ -77,8 +79,6 @@ private val PALETTE = listOf(
 
 fun colorFor(name: String): Color = PALETTE[abs(name.lowercase().hashCode()) % PALETTE.size]
 
-private fun Task.clientKey() = client.trim().ifEmpty { NO_CLIENT }
-private fun Task.projectKey() = project.trim().ifEmpty { MISC_PROJECT }
 
 /**
  * Tab Task bergaya "lemari arsip": Klien = rak, Proyek = map, Task = isi map.

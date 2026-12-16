@@ -393,3 +393,31 @@ fun IosFootnote(text: String, modifier: Modifier = Modifier, center: Boolean = f
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 12.dp),
     )
 }
+
+/** Switch bergaya iOS: track hijau saat aktif. */
+@Composable
+fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val c = Ios.colors
+    androidx.compose.material3.Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = c.green,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = c.fill,
+            uncheckedBorderColor = Color.Transparent,
+        ),
+    )
+}
+
+/** Baris dengan switch di kanan. */
+@Composable
+fun IosSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, subtitle: String? = null, divider: Boolean = true) {
+    IosRow(
+        title = title, subtitle = subtitle, divider = divider,
+        trailing = { IosSwitch(checked, onCheckedChange) },
+        onClick = { onCheckedChange(!checked) },
+    )
+}

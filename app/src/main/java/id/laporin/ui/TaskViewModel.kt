@@ -14,6 +14,8 @@ import id.laporin.data.TaskStatus
 import id.laporin.importer.ProjTreeImport
 import id.laporin.importer.ProjTreeItem
 import id.laporin.report.ReportBuilder
+import id.laporin.report.ReportStyle
+import id.laporin.report.ReportStyleStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +47,11 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         repo.setStatus(task, if (task.status == TaskStatus.DONE) TaskStatus.ON_PROGRESS else TaskStatus.DONE)
     }
 
-    fun buildReport(): String = ReportBuilder.build(tasks.value)
+    private val styleStore = ReportStyleStore(app)
+    val reportStyle = MutableStateFlow(styleStore.load())
+    fun updateStyle(style: ReportStyle) { reportStyle.value = style; styleStore.save(style) }
+
+    fun buildReport(style: ReportStyle = reportStyle.value): String = ReportBuilder.build(tasks.value, style = style)
 
     fun clients(): List<String> = tasks.value.map { it.client.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
     fun projects(client: String): List<String> = tasks.value

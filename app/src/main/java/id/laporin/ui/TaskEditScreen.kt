@@ -32,6 +32,7 @@ fun TaskEditScreen(
     original: Task?,
     prefillClient: String = "",
     prefillProject: String = "",
+    prefillDue: Long? = null,
     clientSuggestions: List<String>,
     projectSuggestions: (String) -> List<String>,
     onSave: (Task) -> Unit,
@@ -43,7 +44,7 @@ fun TaskEditScreen(
     var project by remember { mutableStateOf(original?.project ?: prefillProject) }
     var title by remember { mutableStateOf(original?.title ?: "") }
     var status by remember { mutableStateOf(original?.status ?: TaskStatus.ON_PROGRESS) }
-    var due by remember { mutableStateOf(original?.dueEpochDay) }
+    var due by remember { mutableStateOf(if (original != null) original.dueEpochDay else prefillDue) }
     var showPicker by remember { mutableStateOf(false) }
 
     val save = {
