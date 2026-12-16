@@ -9,6 +9,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import id.laporin.data.Meeting
 import id.laporin.data.MeetingDao
+import id.laporin.data.ReportLog
+import id.laporin.data.ReportLogDao
 import id.laporin.data.Task
 import id.laporin.data.TaskDao
 import id.laporin.data.TaskStatus
@@ -30,6 +32,7 @@ import kotlinx.coroutines.tasks.await
 class CloudSync(
     private val taskDao: TaskDao,
     private val meetingDao: MeetingDao,
+    private val reportDao: ReportLogDao,
     private val scope: CoroutineScope,
 ) {
     private val auth = FirebaseAuth.getInstance()
@@ -56,6 +59,10 @@ class CloudSync(
                 regs += syncCollection(
                     col(u.uid, "meetings"), { meetingDao.getAllIncludingDeleted() }, { it.id }, { it.updatedAt },
                     ::meetingToMap, ::docToMeeting, { meetingDao.get(it) }, { meetingDao.upsert(it) },
+                )
+                regs += syncCollection(
+                    col(u.uid, "reports"), { reportDao.getAllIncludingDeleted() }, { it.id }, { it.updatedAt },
+                    ::reportToMap, ::docToReport, { reportDao.get(it) }, { reportDao.upsert(it) },
                 )
             }
         }
@@ -102,12 +109,31 @@ class CloudSync(
         col(u.uid, "meetings").document(meeting.id).set(meetingToMap(meeting))
     }
 
+    fun push(report: ReportLog) {
+        val u = auth.currentUser ?: return
+        col(u.uid, "reports").document(report.id).set(reportToMap(report))
+    }
+
     fun signOut() = auth.signOut()
+
+    private fun reportToMap(r: ReportLog): Map<String, Any?> = mapOf(
+        "sentAt" to r.sentAt, "text" to r.text, "updatedAt" to r.updatedAt, "deleted" to r.deleted,
+    )
+
+    private fun docToReport(d: DocumentSnapshot): ReportLog? = runCatching {
+        ReportLog(
+            id = d.id,
+            sentAt = d.getLong("sentAt") ?: 0L,
+            text = d.getString("text") ?: return null,
+            updatedAt = d.getLong("updatedAt") ?: 0L,
+            deleted = d.getBoolean("deleted") ?: false,
+        )
+    }.getOrNull()
 
     private fun taskToMap(t: Task): Map<String, Any?> = mapOf(
         "client" to t.client, "project" to t.project, "title" to t.title, "status" to t.status.name,
         "dueEpochDay" to t.dueEpochDay, "createdAt" to t.createdAt, "completedAt" to t.completedAt,
-        "updatedAt" to t.updatedAt, "deleted" to t.deleted,
+        "updatedAt" to t.updatedAt, "deleted" to t.deleted, "pinned" to t.pinned,
     )
 
     private fun docToTask(d: DocumentSnapshot): Task? = runCatching {
@@ -122,6 +148,7 @@ class CloudSync(
             completedAt = d.getLong("completedAt"),
             updatedAt = d.getLong("updatedAt") ?: 0L,
             deleted = d.getBoolean("deleted") ?: false,
+            pinned = d.getBoolean("pinned") ?: false,
         )
     }.getOrNull()
 

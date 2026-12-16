@@ -22,4 +22,5 @@ data class Task(
     val completedAt: Long? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
+    val pinned: Boolean = false,
 )

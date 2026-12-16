@@ -46,6 +46,7 @@ fun TaskEditScreen(
     var status by remember { mutableStateOf(original?.status ?: TaskStatus.ON_PROGRESS) }
     var due by remember { mutableStateOf(if (original != null) original.dueEpochDay else prefillDue) }
     var showPicker by remember { mutableStateOf(false) }
+    var pinned by remember { mutableStateOf(original?.pinned ?: false) }
 
     val save = {
         val base = original ?: Task(title = title)
@@ -57,7 +58,7 @@ fun TaskEditScreen(
         onSave(
             base.copy(
                 client = client.trim(), project = project.trim(), title = title.trim(),
-                status = status, dueEpochDay = due, completedAt = completedAt,
+                status = status, dueEpochDay = due, completedAt = completedAt, pinned = pinned,
             )
         )
     }
@@ -92,6 +93,11 @@ fun TaskEditScreen(
                     { status = if (it == 1) TaskStatus.DONE else TaskStatus.ON_PROGRESS },
                     Modifier.padding(12.dp),
                 )
+            }
+        }
+        item {
+            IosSection {
+                id.laporin.ui.ios.IosSwitchRow("Sematkan di atas", pinned, { pinned = it }, divider = false)
             }
         }
         item {

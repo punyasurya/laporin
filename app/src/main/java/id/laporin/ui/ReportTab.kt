@@ -49,7 +49,7 @@ import id.laporin.ui.ios.IosTintedButton
 import id.laporin.ui.ios.IosType
 
 @Composable
-fun ReportTab(vm: TaskViewModel) {
+fun ReportTab(vm: TaskViewModel, onHistory: () -> Unit) {
     val context = LocalContext.current
     val c = Ios.colors
     val tasks by vm.tasks.collectAsState()
@@ -108,15 +108,21 @@ fun ReportTab(vm: TaskViewModel) {
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 IosFilledButton(
-                    "Kirim ke WhatsApp", { shareToWhatsApp(context, text) },
+                    "Kirim ke WhatsApp", { vm.recordReport(text); shareToWhatsApp(context, text) },
                     enabled = text.isNotBlank(), color = c.green, icon = Icons.AutoMirrored.Rounded.Send,
                 )
-                IosTintedButton("Salin teks", { copyText(context, "Laporan", text) }, enabled = text.isNotBlank(), icon = Icons.Rounded.ContentCopy, modifier = Modifier.fillMaxWidth())
+                IosTintedButton("Salin teks", { vm.recordReport(text); copyText(context, "Laporan", text) }, enabled = text.isNotBlank(), icon = Icons.Rounded.ContentCopy, modifier = Modifier.fillMaxWidth())
                 IosTintedButton(
                     "Bagikan gambar pencapaian",
                     { achievement = AchievementImage.render(AchievementImage.stats(tasks, style)) },
                     icon = Icons.Rounded.EmojiEvents, modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+        item {
+            val history by vm.reportHistory.collectAsState()
+            IosSection {
+                IosRow("Riwayat laporan", value = history.size.toString(), chevron = true, divider = false, onClick = onHistory)
             }
         }
         if (clients.isNotEmpty()) {

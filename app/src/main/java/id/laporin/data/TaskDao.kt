@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks WHERE deleted = 0 ORDER BY status ASC, dueEpochDay IS NULL, dueEpochDay ASC, createdAt DESC")
+    @Query("SELECT * FROM tasks WHERE deleted = 0 ORDER BY status ASC, pinned DESC, dueEpochDay IS NULL, dueEpochDay ASC, createdAt DESC")
     fun observeAll(): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks WHERE id = :id")

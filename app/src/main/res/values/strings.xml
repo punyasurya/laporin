@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Laporin</string>
+    <string name="widget_desc">Task terdekat dan tombol mic sekali ketuk</string>
 </resources>

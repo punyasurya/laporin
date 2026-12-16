@@ -41,8 +41,33 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         repo.tasks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun save(task: Task) = viewModelScope.launch { repo.save(task) }
-    fun delete(task: Task) = viewModelScope.launch { repo.delete(task) }
-    fun deleteMany(tasks: List<Task>) = viewModelScope.launch { tasks.forEach { repo.delete(it) } }
+    /** Task terakhir yang dihapus, untuk tombol "Urungkan". */
+    val lastDeleted = MutableStateFlow<List<Task>?>(null)
+
+    fun delete(task: Task) = deleteMany(listOf(task))
+    fun deleteMany(tasks: List<Task>) = viewModelScope.launch {
+        tasks.forEach { repo.delete(it) }
+        lastDeleted.value = tasks
+    }
+    fun undoDelete() = viewModelScope.launch {
+        val items = lastDeleted.value ?: return@launch
+        lastDeleted.value = null
+        items.forEach { t -> repo.get(t.id)?.let { repo.save(it.copy(deleted = false)) } }
+    }
+    fun clearUndo() { lastDeleted.value = null }
+
+    fun togglePin(task: Task) = viewModelScope.launch { repo.save(task.copy(pinned = !task.pinned)) }
+
+    // ---- Riwayat laporan ----
+    private val reportRepo = (app as LaporinApp).reports
+    val reportHistory = reportRepo.reports.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun recordReport(text: String) = viewModelScope.launch {
+        if (text.isBlank()) return@launch
+        val last = reportHistory.value.firstOrNull()
+        if (last != null && last.text == text && System.currentTimeMillis() - last.sentAt < 60 * 60 * 1000) return@launch
+        reportRepo.save(id.laporin.data.ReportLog(text = text))
+    }
+    fun deleteReport(r: id.laporin.data.ReportLog) = viewModelScope.launch { reportRepo.delete(r) }
     fun toggleDone(task: Task) = viewModelScope.launch {
         repo.setStatus(task, if (task.status == TaskStatus.DONE) TaskStatus.ON_PROGRESS else TaskStatus.DONE)
     }

@@ -55,6 +55,14 @@ fun SettingsTab(settings: Settings, sync: CloudSync, vm: TaskViewModel) {
     var signInError by remember { mutableStateOf<String?>(null) }
     var key by remember { mutableStateOf(settings.apiKey) }
     var model by remember { mutableStateOf(settings.model) }
+    var sttKey by remember { mutableStateOf(settings.sttKey) }
+    var remindReport by remember { mutableStateOf(settings.reminderReport) }
+    var remindDue by remember { mutableStateOf(settings.reminderDue) }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val applyReminders = {
+        if (android.os.Build.VERSION.SDK_INT >= 33) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        id.laporin.reminder.Reminders.schedule(context)
+    }
 
     importPreview?.let { items ->
         ImportDialog(items, onConfirm = { vm.confirmImport(it) }, onCancel = { vm.cancelImport() })
@@ -93,6 +101,42 @@ fun SettingsTab(settings: Settings, sync: CloudSync, vm: TaskViewModel) {
                     decorationBox = { inner ->
                         androidx.compose.foundation.layout.Box {
                             if (key.isEmpty()) androidx.compose.material3.Text("sk-enrai-…", style = IosType.body, color = c.tertiaryLabel)
+                            inner()
+                        }
+                    },
+                )
+            }
+        }
+        item {
+            IosSection(header = "Pengingat", footer = "Notifikasi dikirim walau aplikasi tertutup.") {
+                id.laporin.ui.ios.IosSwitchRow(
+                    "Laporan mingguan", remindReport,
+                    { remindReport = it; settings.reminderReport = it; applyReminders() },
+                    subtitle = "Setiap Jumat pukul 16.00",
+                )
+                id.laporin.ui.ios.IosSwitchRow(
+                    "Task mendekati target", remindDue,
+                    { remindDue = it; settings.reminderDue = it; applyReminders() },
+                    subtitle = "Setiap hari pukul 08.00", divider = false,
+                )
+            }
+        }
+        item {
+            IosSection(
+                header = "Transkripsi meeting akurat (opsional)",
+                footer = "Isi kunci API Groq (gratis di console.groq.com) untuk memakai Whisper. Audio meeting direkam lalu ditranskrip setelah selesai, jauh lebih akurat daripada pengenal suara bawaan. Kosongkan untuk mode langsung.",
+            ) {
+                BasicTextField(
+                    value = sttKey,
+                    onValueChange = { sttKey = it; settings.sttKey = it },
+                    singleLine = true,
+                    textStyle = IosType.body.copy(color = c.label),
+                    cursorBrush = SolidColor(c.blue),
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    decorationBox = { inner ->
+                        androidx.compose.foundation.layout.Box {
+                            if (sttKey.isEmpty()) Text("gsk_…", style = IosType.body, color = c.tertiaryLabel)
                             inner()
                         }
                     },

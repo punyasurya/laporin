@@ -33,6 +33,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,6 +93,8 @@ fun TasksTab(
     onOpen: (Task) -> Unit,
     onToggle: (Task) -> Unit,
     onDelete: (List<Task>) -> Unit,
+    onPin: (Task) -> Unit,
+    onSearch: () -> Unit,
     onMic: () -> Unit,
     onTypeCommand: () -> Unit,
 ) {
@@ -124,8 +128,9 @@ fun TasksTab(
         }
         when {
             c == null -> ShelvesPage(
-                tasks, onPick = { client = it }, onTypeCommand = onTypeCommand, bottomBar = bottom,
+                tasks, onPick = { client = it }, onTypeCommand = onTypeCommand, onSearch = onSearch, bottomBar = bottom,
                 onLongPress = { name -> pendingDelete = "rak $name" to tasks.filter { it.clientKey() == name } },
+                onPickTask = onOpen,
             )
             p == null -> FoldersPage(
                 c, tasks.filter { it.clientKey() == c },
@@ -136,6 +141,7 @@ fun TasksTab(
                 c, p, tasks.filter { it.clientKey() == c && it.projectKey() == p },
                 onBack = { project = null }, onOpen = onOpen, onToggle = onToggle, bottomBar = bottom,
                 onDelete = { onDelete(listOf(it)) },
+                onPin = onPin,
                 onDeleteDone = { done -> pendingDelete = "task yang sudah Done" to done },
             )
         }
@@ -172,8 +178,10 @@ private fun ShelvesPage(
     tasks: List<Task>,
     onPick: (String) -> Unit,
     onTypeCommand: () -> Unit,
+    onSearch: () -> Unit,
     bottomBar: @Composable () -> Unit,
     onLongPress: (String) -> Unit,
+    onPickTask: (Task) -> Unit,
 ) {
     val c = Ios.colors
     val now = System.currentTimeMillis()
@@ -187,10 +195,28 @@ private fun ShelvesPage(
 
     IosPage(
         title = "Task",
-        trailing = { IosIconButton(Icons.Rounded.Keyboard, "Ketik perintah", onTypeCommand) },
+        trailing = {
+            IosIconButton(Icons.Rounded.Search, "Cari", onSearch)
+            IosIconButton(Icons.Rounded.Keyboard, "Ketik perintah", onTypeCommand)
+        },
         bottomPadding = 16.dp,
         bottomBar = bottomBar,
     ) {
+        val pinned = tasks.filter { it.pinned && it.status == TaskStatus.ON_PROGRESS }
+        if (pinned.isNotEmpty()) {
+            item(key = "pinned") {
+                IosSection(header = "Disematkan") {
+                    pinned.forEachIndexed { i, t ->
+                        IosRow(
+                            t.title, subtitle = "${t.clientKey()} · ${t.projectKey()}",
+                            leading = { Icon(Icons.Rounded.PushPin, null, tint = c.orange, modifier = Modifier.size(20.dp)) },
+                            divider = i < pinned.lastIndex,
+                            onClick = { onPickTask(t) },
+                        )
+                    }
+                }
+            }
+        }
         item(key = "stats") {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile("Berjalan", open, c.blue, Modifier.weight(1f))
@@ -390,6 +416,7 @@ private fun TasksPage(
     bottomBar: @Composable () -> Unit,
     onDelete: (Task) -> Unit,
     onDeleteDone: (List<Task>) -> Unit,
+    onPin: (Task) -> Unit,
 ) {
     val c = Ios.colors
     var filter by rememberSaveable(client, project) { mutableIntStateOf(0) }
@@ -401,7 +428,7 @@ private fun TasksPage(
         }
     }.let { list ->
         if (filter == 1) list.sortedByDescending { it.completedAt ?: 0 }
-        else list.sortedWith(compareBy<Task> { it.status }.thenBy { it.dueEpochDay ?: Long.MAX_VALUE }.thenByDescending { it.createdAt })
+        else list.sortedWith(compareBy<Task> { it.status }.thenByDescending { it.pinned }.thenBy { it.dueEpochDay ?: Long.MAX_VALUE }.thenByDescending { it.createdAt })
     }
     val accent = colorFor(client + project)
 
@@ -437,7 +464,7 @@ private fun TasksPage(
                     shown.forEachIndexed { i, task ->
                         val done = task.status == TaskStatus.DONE
                         val due = task.dueEpochDay
-                        key(task.id) { SwipeToDelete(onDelete = { onDelete(task) }) {
+                        key(task.id) { SwipeToDelete(onDelete = { onDelete(task) }, onPin = { onPin(task) }, pinned = task.pinned) {
                         IosRow(
                             modifier = Modifier.background(c.cell),
                             title = task.title,
@@ -446,6 +473,9 @@ private fun TasksPage(
                             subtitleColor = if (due != null && isOverdue(due)) c.red else null,
                             leading = { IosCheckCircle(done, { onToggle(task) }, color = accent) },
                             divider = i < shown.lastIndex,
+                            trailing = if (task.pinned) {
+                                { Icon(Icons.Rounded.PushPin, "Disematkan", tint = c.orange, modifier = Modifier.size(16.dp)) }
+                            } else null,
                             onClick = { onOpen(task) },
                         )
                         } }
@@ -453,7 +483,7 @@ private fun TasksPage(
                 }
             }
             item(key = "swipeHint") {
-                IosFootnote("Geser task ke kiri untuk menghapus.", center = true)
+                IosFootnote("Geser ke kiri untuk menghapus, ke kanan untuk menyematkan.", center = true)
             }
         }
         val doneTasks = tasks.filter { it.status == TaskStatus.DONE }

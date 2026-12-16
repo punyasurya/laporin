@@ -63,7 +63,11 @@ fun MeetingScreen(vm: MeetingViewModel, onBack: () -> Unit) {
     val c = Ios.colors
     val context = LocalContext.current
     val meeting by vm.current.collectAsState()
-    val listening by vm.transcriber.listening.collectAsState()
+    val liveListening by vm.transcriber.listening.collectAsState()
+    val accurateRecording by vm.accurateRecording.collectAsState()
+    val transcribing by vm.transcribing.collectAsState()
+    val transcribeError by vm.transcribeError.collectAsState()
+    val listening = liveListening || accurateRecording
     val partial by vm.transcriber.partial.collectAsState()
     val recError by vm.transcriber.error.collectAsState()
     val momState by vm.momState.collectAsState()
@@ -93,7 +97,14 @@ fun MeetingScreen(vm: MeetingViewModel, onBack: () -> Unit) {
         leading = { IosBackButton("Meeting") { onBack() } },
     ) {
         item {
-            Recorder(listening, startedAt, partial, recError, toggleRecording)
+            Recorder(
+                listening, startedAt,
+                partial = if (accurateRecording) "Mode akurat: transkrip muncul setelah rekaman dihentikan." else partial,
+                error = transcribeError ?: recError,
+                onToggle = toggleRecording,
+                busy = transcribing,
+                onRetry = if (vm.hasPendingAudio && !transcribing) ({ vm.retryTranscription() }) else null,
+            )
         }
         item {
             IosSection(header = "Info") {
@@ -157,7 +168,10 @@ fun MeetingScreen(vm: MeetingViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Recorder(listening: Boolean, startedAt: Long?, partial: String, error: String?, onToggle: () -> Unit) {
+private fun Recorder(
+    listening: Boolean, startedAt: Long?, partial: String, error: String?, onToggle: () -> Unit,
+    busy: Boolean = false, onRetry: (() -> Unit)? = null,
+) {
     val c = Ios.colors
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(listening) {
@@ -191,6 +205,7 @@ private fun Recorder(listening: Boolean, startedAt: Long?, partial: String, erro
             if (listening) Box(Modifier.size(8.dp).alpha(dotAlpha).clip(CircleShape).background(c.red))
             Text(
                 when {
+                    busy -> "Mentranskrip rekaman…"
                     error != null -> "  $error"
                     listening -> "  Mendengarkan…"
                     else -> "Tekan untuk mulai merekam"
@@ -201,6 +216,8 @@ private fun Recorder(listening: Boolean, startedAt: Long?, partial: String, erro
         if (listening && partial.isNotBlank()) {
             Text(partial, style = IosType.callout, color = c.secondaryLabel, textAlign = TextAlign.Center)
         }
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = c.blue, strokeWidth = 2.dp)
+        if (onRetry != null) IosTintedButton("Coba Lagi Transkripsi", onRetry)
     }
 }
 

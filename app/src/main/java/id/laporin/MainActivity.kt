@@ -43,6 +43,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import id.laporin.ui.CalendarTab
 import id.laporin.ui.MeetingScreen
+import id.laporin.ui.OnboardingScreen
+import id.laporin.ui.ReportHistoryScreen
+import id.laporin.ui.SearchScreen
+import id.laporin.ui.ios.IosUndoToast
+import id.laporin.reminder.Reminders
+import id.laporin.widget.ACTION_VOICE
+import id.laporin.widget.EXTRA_ACTION
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import id.laporin.ui.MeetingViewModel
 import id.laporin.ui.MeetingsTab
 import id.laporin.ui.ReportTab
@@ -61,10 +72,31 @@ import id.laporin.ui.ios.IosTheme
 import id.laporin.ui.ios.TabItem
 
 class MainActivity : ComponentActivity() {
+    private val pendingAction = mutableStateOf<String?>(null)
+    private val pendingTab = mutableStateOf<Int?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { IosTheme { LaporinNav() } }
+        if (savedInstanceState == null) readIntent(intent)
+        setContent {
+            IosTheme {
+                LaporinNav(
+                    pendingAction = pendingAction.value, pendingTab = pendingTab.value,
+                    consumed = { pendingAction.value = null; pendingTab.value = null },
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readIntent(intent)
+    }
+
+    private fun readIntent(i: Intent?) {
+        pendingAction.value = i?.getStringExtra(EXTRA_ACTION)
+        pendingTab.value = i?.getIntExtra(Reminders.EXTRA_TAB, -1)?.takeIf { it >= 0 }
     }
 }
 
@@ -77,7 +109,7 @@ private val TABS = listOf(
 )
 
 @Composable
-private fun LaporinNav() {
+private fun LaporinNav(pendingAction: String?, pendingTab: Int?, consumed: () -> Unit) {
     val nav = rememberNavController()
     val vm: TaskViewModel = viewModel()
     val meetingVm: MeetingViewModel = viewModel()
@@ -88,6 +120,9 @@ private fun LaporinNav() {
     val app = context.applicationContext as LaporinApp
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var typing by remember { mutableStateOf(false) }
+    var showOnboarding by remember { mutableStateOf(!vm.settings.onboarded) }
+    val lastDeleted by vm.lastDeleted.collectAsStateWithLifecycle()
+    val lastDeletedMeeting by meetingVm.lastDeleted.collectAsStateWithLifecycle()
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -120,6 +155,18 @@ private fun LaporinNav() {
         }
     }
 
+    LaunchedEffect(pendingAction, pendingTab) {
+        if (pendingTab != null) { nav.popBackStack("tabs", inclusive = false); tab = pendingTab }
+        if (pendingAction == ACTION_VOICE) { nav.popBackStack("tabs", inclusive = false); tab = 0; startListening() }
+        if (pendingAction != null || pendingTab != null) consumed()
+    }
+
+    if (showOnboarding) {
+        OnboardingScreen(vm.settings, app.sync) { showOnboarding = false }
+        return
+    }
+
+    Box(Modifier.fillMaxSize()) {
     NavHost(nav, startDestination = "tabs", modifier = Modifier.fillMaxSize().background(Ios.colors.background)) {
         composable("tabs") {
             Column(Modifier.fillMaxSize()) {
@@ -133,6 +180,8 @@ private fun LaporinNav() {
                             onOpen = { nav.navigate("edit/${it.id}") },
                             onToggle = { vm.toggleDone(it) },
                             onDelete = { vm.deleteMany(it) },
+                            onPin = { vm.togglePin(it) },
+                            onSearch = { nav.navigate("search") },
                             onMic = startListening,
                             onTypeCommand = { typing = true },
                         )
@@ -148,7 +197,7 @@ private fun LaporinNav() {
                             onNew = { nav.navigate("meeting/new") },
                             onOpen = { nav.navigate("meeting/${it.id}") },
                         )
-                        3 -> ReportTab(vm)
+                        3 -> ReportTab(vm, onHistory = { nav.navigate("reports") })
                         else -> SettingsTab(settings = vm.settings, sync = app.sync, vm = vm)
                     }
                 }
@@ -177,11 +226,34 @@ private fun LaporinNav() {
                 onBack = { nav.popBackStack() },
             )
         }
+        composable("search") {
+            SearchScreen(
+                tasks = tasks, meetings = meetings,
+                onOpenTask = { nav.navigate("edit/${it.id}") },
+                onToggle = { vm.toggleDone(it) },
+                onOpenMeeting = { nav.navigate("meeting/${it.id}") },
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable("reports") {
+            val history by vm.reportHistory.collectAsStateWithLifecycle()
+            ReportHistoryScreen(history, onDelete = { vm.deleteReport(it) }, onBack = { nav.popBackStack() })
+        }
         composable("meeting/{id}") { entry ->
             val id = entry.arguments?.getString("id")
             LaunchedEffect(id) { meetingVm.open(id?.takeIf { it != "new" }) }
             MeetingScreen(meetingVm, onBack = { nav.popBackStack() })
         }
+    }
+
+    IosUndoToast(
+        message = lastDeleted?.let { if (it.size == 1) "Task dihapus" else "${it.size} task dihapus" }
+            ?: lastDeletedMeeting?.let { "Meeting dihapus" },
+        action = "Urungkan",
+        onAction = { if (lastDeleted != null) vm.undoDelete() else meetingVm.undoDelete() },
+        onTimeout = { vm.clearUndo(); meetingVm.clearUndo() },
+        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 64.dp),
+    )
     }
 
     VoiceDialog(

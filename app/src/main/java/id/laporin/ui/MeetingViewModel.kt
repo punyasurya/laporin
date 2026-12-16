@@ -11,6 +11,7 @@ import id.laporin.ai.MomBuilder
 import id.laporin.ai.Settings
 import id.laporin.data.Meeting
 import id.laporin.data.Task
+import id.laporin.meeting.AccurateRecorder
 import id.laporin.meeting.LiveTranscriber
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +41,11 @@ class MeetingViewModel(app: Application) : AndroidViewModel(app) {
     val elapsedStart = MutableStateFlow<Long?>(null)
 
     val transcriber = LiveTranscriber(app) { sentence -> appendTranscript(sentence) }
+    private val accurate = AccurateRecorder(app)
+    val accurateRecording = MutableStateFlow(false)
+    val transcribing = MutableStateFlow(false)
+    val transcribeError = MutableStateFlow<String?>(null)
+    val accurateMode: Boolean get() = settings.sttKey.isNotBlank()
 
     fun open(id: String?) {
         if (current.value?.id == id && id != null) return
@@ -70,14 +76,62 @@ class MeetingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startRecording() {
+        transcribeError.value = null
         elapsedStart.value = System.currentTimeMillis()
-        transcriber.start()
+        if (accurateMode) {
+            try {
+                accurate.start(); accurateRecording.value = true
+            } catch (e: Exception) {
+                transcribeError.value = "Gagal merekam: ${e.message}"; elapsedStart.value = null
+            }
+        } else transcriber.start()
     }
 
     fun stopRecording() {
+        if (accurateRecording.value) {
+            accurateRecording.value = false
+            elapsedStart.value = null
+            val file = accurate.stop() ?: return
+            transcribing.value = true
+            viewModelScope.launch {
+                try {
+                    val m = current.value
+                    val hint = listOfNotNull(m?.title, m?.client, m?.project, m?.participants).filter { it.isNotBlank() }.joinToString(", ")
+                    val text = AccurateRecorder.transcribe(file, settings.sttKey, hint)
+                    if (text.isNotBlank()) appendTranscript(text)
+                    file.delete()
+                } catch (e: Exception) {
+                    transcribeError.value = (e.message ?: e.toString()) + " Rekaman tetap disimpan, tekan Coba Lagi."
+                    pendingFile = file
+                } finally {
+                    transcribing.value = false
+                }
+            }
+            return
+        }
         transcriber.stop()
         elapsedStart.value = null
         persist()
+    }
+
+    private var pendingFile: java.io.File? = null
+    val hasPendingAudio: Boolean get() = pendingFile?.exists() == true
+
+    fun retryTranscription() {
+        val file = pendingFile ?: return
+        transcribing.value = true
+        transcribeError.value = null
+        viewModelScope.launch {
+            try {
+                val text = AccurateRecorder.transcribe(file, settings.sttKey, current.value?.title ?: "")
+                if (text.isNotBlank()) appendTranscript(text)
+                file.delete(); pendingFile = null
+            } catch (e: Exception) {
+                transcribeError.value = e.message ?: e.toString()
+            } finally {
+                transcribing.value = false
+            }
+        }
     }
 
     fun generateMom() {
@@ -112,11 +166,18 @@ class MeetingViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteMeeting(m: Meeting) = viewModelScope.launch { repo.delete(m) }
+    val lastDeleted = MutableStateFlow<Meeting?>(null)
+    fun deleteMeeting(m: Meeting) = viewModelScope.launch { repo.delete(m); lastDeleted.value = m }
+    fun undoDelete() = viewModelScope.launch {
+        val m = lastDeleted.value ?: return@launch
+        lastDeleted.value = null
+        repo.get(m.id)?.let { repo.save(it.copy(deleted = false)) }
+    }
+    fun clearUndo() { lastDeleted.value = null }
 
     fun delete() {
         val m = current.value ?: return
-        viewModelScope.launch { repo.delete(m) }
+        viewModelScope.launch { repo.delete(m); lastDeleted.value = m }
         current.value = null
     }
 
