@@ -129,11 +129,13 @@ private fun LaporinNav() {
                             },
                             onOpen = { nav.navigate("edit/${it.id}") },
                             onToggle = { vm.toggleDone(it) },
+                            onDelete = { vm.deleteMany(it) },
                             onMic = startListening,
                             onTypeCommand = { typing = true },
                         )
                         1 -> MeetingsTab(
                             meetings = meetings,
+                            onDelete = { meetingVm.deleteMeeting(it) },
                             onNew = { nav.navigate("meeting/new") },
                             onOpen = { nav.navigate("meeting/${it.id}") },
                         )

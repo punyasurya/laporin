@@ -40,6 +40,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(task: Task) = viewModelScope.launch { repo.save(task) }
     fun delete(task: Task) = viewModelScope.launch { repo.delete(task) }
+    fun deleteMany(tasks: List<Task>) = viewModelScope.launch { tasks.forEach { repo.delete(it) } }
     fun toggleDone(task: Task) = viewModelScope.launch {
         repo.setStatus(task, if (task.status == TaskStatus.DONE) TaskStatus.ON_PROGRESS else TaskStatus.DONE)
     }

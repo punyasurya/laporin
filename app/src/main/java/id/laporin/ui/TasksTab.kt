@@ -6,7 +6,14 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.key
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import id.laporin.ui.ios.IosDeleteConfirm
+import id.laporin.ui.ios.SwipeToDelete
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,9 +90,19 @@ fun TasksTab(
     onAdd: (client: String?, project: String?) -> Unit,
     onOpen: (Task) -> Unit,
     onToggle: (Task) -> Unit,
+    onDelete: (List<Task>) -> Unit,
     onMic: () -> Unit,
     onTypeCommand: () -> Unit,
 ) {
+    var pendingDelete by remember { mutableStateOf<Pair<String, List<Task>>?>(null) }
+    pendingDelete?.let { (label, items) ->
+        IosDeleteConfirm(
+            title = "Hapus $label?",
+            message = "${items.size} task di dalamnya akan dihapus dari semua HP Anda.",
+            onConfirm = { onDelete(items); pendingDelete = null },
+            onDismiss = { pendingDelete = null },
+        )
+    }
     var client by rememberSaveable { mutableStateOf<String?>(null) }
     var project by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = client != null) { if (project != null) project = null else client = null }
@@ -105,14 +123,20 @@ fun TasksTab(
             BottomActions(onAdd = { onAdd(c?.takeIf { it != NO_CLIENT }, p?.takeIf { it != MISC_PROJECT }) }, onMic = onMic)
         }
         when {
-            c == null -> ShelvesPage(tasks, onPick = { client = it }, onTypeCommand = onTypeCommand, bottomBar = bottom)
+            c == null -> ShelvesPage(
+                tasks, onPick = { client = it }, onTypeCommand = onTypeCommand, bottomBar = bottom,
+                onLongPress = { name -> pendingDelete = "rak $name" to tasks.filter { it.clientKey() == name } },
+            )
             p == null -> FoldersPage(
                 c, tasks.filter { it.clientKey() == c },
                 onBack = { client = null }, onPick = { project = it }, bottomBar = bottom,
+                onLongPress = { name -> pendingDelete = "map $name" to tasks.filter { it.clientKey() == c && it.projectKey() == name } },
             )
             else -> TasksPage(
                 c, p, tasks.filter { it.clientKey() == c && it.projectKey() == p },
                 onBack = { project = null }, onOpen = onOpen, onToggle = onToggle, bottomBar = bottom,
+                onDelete = { onDelete(listOf(it)) },
+                onDeleteDone = { done -> pendingDelete = "task yang sudah Done" to done },
             )
         }
     }
@@ -149,6 +173,7 @@ private fun ShelvesPage(
     onPick: (String) -> Unit,
     onTypeCommand: () -> Unit,
     bottomBar: @Composable () -> Unit,
+    onLongPress: (String) -> Unit,
 ) {
     val c = Ios.colors
     val now = System.currentTimeMillis()
@@ -188,8 +213,9 @@ private fun ShelvesPage(
                 )
             }
             clients.forEach { (name, items) ->
-                item(key = "shelf_$name") { ShelfCard(name, items) { onPick(name) } }
+                item(key = "shelf_$name") { ShelfCard(name, items, { onPick(name) }, { onLongPress(name) }) }
             }
+            item(key = "hint") { IosFootnote("Tekan lama sebuah rak untuk menghapusnya.", center = true) }
         }
     }
 }
@@ -205,7 +231,9 @@ private fun StatTile(label: String, value: Int, color: Color, modifier: Modifier
 
 /** Kartu rak: nama klien, ringkasan, lalu deretan "ordner" proyek berdiri di atas papan rak. */
 @Composable
-private fun ShelfCard(name: String, tasks: List<Task>, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun ShelfCard(name: String, tasks: List<Task>, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     val c = Ios.colors
     val projects = tasks.groupBy { it.projectKey() }.toList().sortedBy { it.first.lowercase() }
     val open = tasks.count { it.status == TaskStatus.ON_PROGRESS }
@@ -213,7 +241,8 @@ private fun ShelfCard(name: String, tasks: List<Task>, onClick: () -> Unit) {
 
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)).background(c.cell).clickable(onClick = onClick)
+            .clip(RoundedCornerShape(14.dp)).background(c.cell)
+            .combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,6 +304,7 @@ private fun FoldersPage(
     onBack: () -> Unit,
     onPick: (String) -> Unit,
     bottomBar: @Composable () -> Unit,
+    onLongPress: (String) -> Unit,
 ) {
     val projects = tasks.groupBy { it.projectKey() }.toList()
         .sortedWith(compareBy<Pair<String, List<Task>>> { it.first == MISC_PROJECT }.thenBy { it.first.lowercase() })
@@ -295,25 +325,30 @@ private fun FoldersPage(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     row.forEach { (name, items) ->
-                        Folder(name, items, colorFor(client + name), Modifier.weight(1f)) { onPick(name) }
+                        Folder(name, items, colorFor(client + name), Modifier.weight(1f), { onPick(name) }, { onLongPress(name) })
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+        if (projects.isNotEmpty()) {
+            item(key = "hint") { IosFootnote("Tekan lama sebuah map untuk menghapusnya.", center = true) }
         }
     }
 }
 
 /** Map berkas: tab di kiri atas, badan map berwarna, isi nama & progres. */
 @Composable
-private fun Folder(name: String, tasks: List<Task>, color: Color, modifier: Modifier, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun Folder(name: String, tasks: List<Task>, color: Color, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     val open = tasks.count { it.status == TaskStatus.ON_PROGRESS }
     val done = tasks.size - open
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
     val today = LocalDate.now().toEpochDay()
     val late = tasks.count { it.status == TaskStatus.ON_PROGRESS && (it.dueEpochDay ?: Long.MAX_VALUE) < today }
 
-    Column(modifier.clickable(onClick = onClick)) {
+    Column(modifier.combinedClickable(onClick = onClick, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() })) {
         Box(
             Modifier.padding(start = 0.dp).width(64.dp).height(12.dp)
                 .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
@@ -353,6 +388,8 @@ private fun TasksPage(
     onOpen: (Task) -> Unit,
     onToggle: (Task) -> Unit,
     bottomBar: @Composable () -> Unit,
+    onDelete: (Task) -> Unit,
+    onDeleteDone: (List<Task>) -> Unit,
 ) {
     val c = Ios.colors
     var filter by rememberSaveable(client, project) { mutableIntStateOf(0) }
@@ -400,7 +437,9 @@ private fun TasksPage(
                     shown.forEachIndexed { i, task ->
                         val done = task.status == TaskStatus.DONE
                         val due = task.dueEpochDay
+                        key(task.id) { SwipeToDelete(onDelete = { onDelete(task) }) {
                         IosRow(
+                            modifier = Modifier.background(c.cell),
                             title = task.title,
                             titleColor = if (done) c.secondaryLabel else c.label,
                             subtitle = if (due != null && !done) dueLabel(due) else null,
@@ -409,7 +448,19 @@ private fun TasksPage(
                             divider = i < shown.lastIndex,
                             onClick = { onOpen(task) },
                         )
+                        } }
                     }
+                }
+            }
+            item(key = "swipeHint") {
+                IosFootnote("Geser task ke kiri untuk menghapus.", center = true)
+            }
+        }
+        val doneTasks = tasks.filter { it.status == TaskStatus.DONE }
+        if (filter == 1 && doneTasks.isNotEmpty()) {
+            item(key = "clearDone") {
+                IosSection {
+                    IosRow("Hapus semua yang Done (${doneTasks.size})", titleColor = c.red, divider = false, onClick = { onDeleteDone(doneTasks) })
                 }
             }
         }

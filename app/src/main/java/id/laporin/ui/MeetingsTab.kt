@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import id.laporin.ui.ios.SwipeToDelete
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.laporin.data.Meeting
@@ -26,7 +28,7 @@ fun meetingDateLabel(m: Meeting): String =
     Instant.ofEpochMilli(m.startedAt).atZone(ZoneId.systemDefault()).format(meetingFmt)
 
 @Composable
-fun MeetingsTab(meetings: List<Meeting>, onNew: () -> Unit, onOpen: (Meeting) -> Unit) {
+fun MeetingsTab(meetings: List<Meeting>, onNew: () -> Unit, onOpen: (Meeting) -> Unit, onDelete: (Meeting) -> Unit) {
     val c = Ios.colors
     IosPage(
         title = "Meeting",
@@ -50,7 +52,9 @@ fun MeetingsTab(meetings: List<Meeting>, onNew: () -> Unit, onOpen: (Meeting) ->
                 IosSection {
                     meetings.forEachIndexed { i, m ->
                         val where = listOf(m.client, m.project).filter { it.isNotBlank() }.joinToString(" · ")
+                        key(m.id) { SwipeToDelete(onDelete = { onDelete(m) }) {
                         IosRow(
+                            modifier = Modifier.background(c.cell),
                             title = m.title.ifBlank { "Meeting tanpa judul" },
                             subtitle = listOf(meetingDateLabel(m), where).filter { it.isNotBlank() }.joinToString("\n"),
                             value = if (m.mom.isNotBlank()) "MoM" else null,
@@ -58,9 +62,11 @@ fun MeetingsTab(meetings: List<Meeting>, onNew: () -> Unit, onOpen: (Meeting) ->
                             divider = i < meetings.lastIndex,
                             onClick = { onOpen(m) },
                         )
+                        } }
                     }
                 }
             }
+            item { IosFootnote("Geser meeting ke kiri untuk menghapus.", center = true) }
         }
     }
 }

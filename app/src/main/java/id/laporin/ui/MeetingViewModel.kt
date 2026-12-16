@@ -112,6 +112,8 @@ class MeetingViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun deleteMeeting(m: Meeting) = viewModelScope.launch { repo.delete(m) }
+
     fun delete() {
         val m = current.value ?: return
         viewModelScope.launch { repo.delete(m) }
