@@ -27,10 +27,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import id.laporin.ai.Settings
+import id.laporin.sync.CloudSync
+import id.laporin.sync.GoogleSignIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
+fun SettingsScreen(settings: Settings, sync: CloudSync, onBack: () -> Unit) {
+    val user by sync.user.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var signInError by remember { mutableStateOf<String?>(null) }
     var key by remember { mutableStateOf(settings.apiKey) }
     var model by remember { mutableStateOf(settings.model) }
 
@@ -43,6 +55,23 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Sinkron antar HP", style = MaterialTheme.typography.titleSmall)
+            val u = user
+            if (u == null) {
+                Text("Masuk dengan akun Google supaya task tersimpan di cloud dan sama di semua HP.", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = {
+                    signInError = null
+                    scope.launch {
+                        try { GoogleSignIn.signIn(context) } catch (e: Exception) { signInError = e.message ?: e.toString() }
+                    }
+                }) { Text("Masuk dengan Google") }
+                signInError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            } else {
+                Text("Tersinkron sebagai ${u.email ?: u.uid}", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { sync.signOut() }) { Text("Keluar") }
+            }
+            HorizontalDivider()
+
             Text("Kunci API Enrai", style = MaterialTheme.typography.titleSmall)
             OutlinedTextField(
                 value = key, onValueChange = { key = it },

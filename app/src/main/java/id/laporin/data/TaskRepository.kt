@@ -1,16 +1,19 @@
 package id.laporin.data
 
+import id.laporin.sync.CloudSync
 import kotlinx.coroutines.flow.Flow
 
-/** Satu pintu untuk semua perubahan task. Sinkron cloud akan dipasang di sini. */
-class TaskRepository(private val dao: TaskDao) {
+/** Satu pintu untuk semua perubahan task. Setiap perubahan juga dikirim ke cloud. */
+class TaskRepository(private val dao: TaskDao, private val sync: CloudSync? = null) {
     val tasks: Flow<List<Task>> = dao.observeAll()
 
     suspend fun get(id: String) = dao.get(id)
     suspend fun all() = dao.getAll()
 
     suspend fun save(task: Task) {
-        dao.upsert(task.copy(updatedAt = System.currentTimeMillis()))
+        val t = task.copy(updatedAt = System.currentTimeMillis())
+        dao.upsert(t)
+        sync?.push(t)
     }
 
     suspend fun setStatus(task: Task, status: TaskStatus) {

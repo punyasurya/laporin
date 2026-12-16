@@ -16,6 +16,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deleted = 0")
     suspend fun getAll(): List<Task>
 
+    @Query("SELECT * FROM tasks")
+    suspend fun getAllIncludingDeleted(): List<Task>
+
     @Upsert
     suspend fun upsert(task: Task)
 }

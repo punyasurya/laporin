@@ -118,7 +118,7 @@ private fun LaporinNav() {
             ReportScreen(initialText = vm.buildReport(), onBack = { nav.popBackStack() })
         }
         composable("settings") {
-            SettingsScreen(settings = vm.settings, onBack = { nav.popBackStack() })
+            SettingsScreen(settings = vm.settings, sync = (context.applicationContext as LaporinApp).sync, onBack = { nav.popBackStack() })
         }
     }
 

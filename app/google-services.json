@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "853884033739",
+    "project_id": "ps-laporin",
+    "storage_bucket": "ps-laporin.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:853884033739:android:c861f364b8c6b23b17594e",
+        "android_client_info": {
+          "package_name": "id.laporin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBePLs-l3s_c4OZUOEIklKHVQioSnNZv1w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
