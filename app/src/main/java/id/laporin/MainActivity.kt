@@ -11,57 +11,75 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import id.laporin.ui.ReportScreen
-import id.laporin.ui.SettingsScreen
+import id.laporin.ui.MeetingScreen
+import id.laporin.ui.MeetingViewModel
+import id.laporin.ui.MeetingsTab
+import id.laporin.ui.ReportTab
+import id.laporin.ui.SettingsTab
 import id.laporin.ui.TaskEditScreen
-import id.laporin.ui.TaskListScreen
 import id.laporin.ui.TaskViewModel
+import id.laporin.ui.TasksTab
 import id.laporin.ui.VoiceDialog
 import id.laporin.ui.VoiceUi
-
-private val Brand = Color(0xFF1E5EFF)
+import id.laporin.ui.ios.Ios
+import id.laporin.ui.ios.IosAlert
+import id.laporin.ui.ios.IosField
+import id.laporin.ui.ios.IosTabBar
+import id.laporin.ui.ios.IosTextButton
+import id.laporin.ui.ios.IosTheme
+import id.laporin.ui.ios.TabItem
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF8FB0FF))
-            else lightColorScheme(primary = Brand)
-            MaterialTheme(colorScheme = colors) { LaporinNav() }
-        }
+        setContent { IosTheme { LaporinNav() } }
     }
 }
+
+private val TABS = listOf(
+    TabItem("Task", Icons.Rounded.CheckCircle),
+    TabItem("Meeting", Icons.Rounded.Groups),
+    TabItem("Laporan", Icons.Rounded.Description),
+    TabItem("Pengaturan", Icons.Rounded.Settings),
+)
 
 @Composable
 private fun LaporinNav() {
     val nav = rememberNavController()
     val vm: TaskViewModel = viewModel()
+    val meetingVm: MeetingViewModel = viewModel()
     val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val meetings by meetingVm.meetings.collectAsStateWithLifecycle()
     val voice by vm.voice.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val app = context.applicationContext as LaporinApp
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var typing by remember { mutableStateOf(false) }
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -70,11 +88,13 @@ private fun LaporinNav() {
             if (!text.isNullOrBlank()) vm.processCommand(text)
         }
     }
+    val needKey = {
+        Toast.makeText(context, "Isi kunci API Enrai dulu di Pengaturan", Toast.LENGTH_LONG).show()
+        tab = 3
+    }
     val startListening = {
-        if (vm.settings.apiKey.isBlank()) {
-            Toast.makeText(context, "Isi kunci API Enrai dulu di Pengaturan", Toast.LENGTH_LONG).show()
-            nav.navigate("settings")
-        } else {
+        if (vm.settings.apiKey.isBlank()) needKey()
+        else {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
@@ -89,18 +109,30 @@ private fun LaporinNav() {
         }
     }
 
-    NavHost(nav, startDestination = "list") {
-        composable("list") {
-            TaskListScreen(
-                tasks = tasks,
-                onAdd = { nav.navigate("edit/new") },
-                onOpen = { nav.navigate("edit/${it.id}") },
-                onToggle = { vm.toggleDone(it) },
-                onReport = { nav.navigate("report") },
-                onMic = startListening,
-                onTypeCommand = { typing = true },
-                onSettings = { nav.navigate("settings") },
-            )
+    NavHost(nav, startDestination = "tabs", modifier = Modifier.fillMaxSize().background(Ios.colors.background)) {
+        composable("tabs") {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (tab) {
+                        0 -> TasksTab(
+                            tasks = tasks,
+                            onAdd = { nav.navigate("edit/new") },
+                            onOpen = { nav.navigate("edit/${it.id}") },
+                            onToggle = { vm.toggleDone(it) },
+                            onMic = startListening,
+                            onTypeCommand = { typing = true },
+                        )
+                        1 -> MeetingsTab(
+                            meetings = meetings,
+                            onNew = { nav.navigate("meeting/new") },
+                            onOpen = { nav.navigate("meeting/${it.id}") },
+                        )
+                        2 -> ReportTab(reportText = vm.buildReport())
+                        else -> SettingsTab(settings = vm.settings, sync = app.sync)
+                    }
+                }
+                IosTabBar(TABS, tab) { tab = it }
+            }
         }
         composable("edit/{id}") { entry ->
             val id = entry.arguments?.getString("id")
@@ -114,11 +146,10 @@ private fun LaporinNav() {
                 onBack = { nav.popBackStack() },
             )
         }
-        composable("report") {
-            ReportScreen(initialText = vm.buildReport(), onBack = { nav.popBackStack() })
-        }
-        composable("settings") {
-            SettingsScreen(settings = vm.settings, sync = (context.applicationContext as LaporinApp).sync, onBack = { nav.popBackStack() })
+        composable("meeting/{id}") { entry ->
+            val id = entry.arguments?.getString("id")
+            LaunchedEffect(id) { meetingVm.open(id?.takeIf { it != "new" }) }
+            MeetingScreen(meetingVm, onBack = { nav.popBackStack() })
         }
     }
 
@@ -131,22 +162,20 @@ private fun LaporinNav() {
 
     if (typing) {
         var text by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { typing = false },
-            title = { Text("Ketik perintah") },
-            text = {
-                OutlinedTextField(
-                    text, { text = it }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("mis. task IAI Lounge redesign login selesai") },
-                )
-            },
-            confirmButton = {
-                TextButton(enabled = text.isNotBlank(), onClick = {
+        IosAlert(
+            title = "Ketik Perintah",
+            onDismiss = { typing = false },
+            confirm = {
+                IosTextButton("Proses", {
                     typing = false
-                    if (vm.settings.apiKey.isBlank()) nav.navigate("settings") else vm.processCommand(text)
-                }) { Text("Proses") }
+                    if (vm.settings.apiKey.isBlank()) needKey() else vm.processCommand(text)
+                }, enabled = text.isNotBlank(), bold = true)
             },
-            dismissButton = { TextButton(onClick = { typing = false }) { Text("Batal") } },
-        )
+            dismiss = { IosTextButton("Batal", { typing = false }) },
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                IosField(text, { text = it }, "mis. task IAI Lounge redesign login sudah selesai", singleLine = false, minLines = 3, divider = false)
+            }
+        }
     }
 }

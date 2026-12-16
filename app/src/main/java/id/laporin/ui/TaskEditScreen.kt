@@ -1,33 +1,12 @@
 package id.laporin.ui
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.laporin.data.Task
 import id.laporin.data.TaskStatus
+import id.laporin.ui.ios.Ios
+import id.laporin.ui.ios.IosField
+import id.laporin.ui.ios.IosPage
+import id.laporin.ui.ios.IosRow
+import id.laporin.ui.ios.IosSection
+import id.laporin.ui.ios.IosSegmented
+import id.laporin.ui.ios.IosTextButton
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +36,7 @@ fun TaskEditScreen(
     onDelete: (Task) -> Unit,
     onBack: () -> Unit,
 ) {
+    val c = Ios.colors
     var client by remember { mutableStateOf(original?.client ?: "") }
     var project by remember { mutableStateOf(original?.project ?: "") }
     var title by remember { mutableStateOf(original?.title ?: "") }
@@ -57,75 +44,71 @@ fun TaskEditScreen(
     var due by remember { mutableStateOf(original?.dueEpochDay) }
     var showPicker by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (original == null) "Task baru" else "Ubah task") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") }
-                },
-                actions = {
-                    if (original != null) {
-                        IconButton(onClick = { onDelete(original) }) { Icon(Icons.Filled.Delete, "Hapus") }
-                    }
-                },
+    val save = {
+        val base = original ?: Task(title = title)
+        val completedAt = when {
+            status == TaskStatus.DONE && base.status != TaskStatus.DONE -> System.currentTimeMillis()
+            status == TaskStatus.DONE -> base.completedAt ?: System.currentTimeMillis()
+            else -> null
+        }
+        onSave(
+            base.copy(
+                client = client.trim(), project = project.trim(), title = title.trim(),
+                status = status, dueEpochDay = due, completedAt = completedAt,
             )
-        },
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(client, { client = it }, label = { Text("Klien (mis. IAI)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Suggestions(clientSuggestions.filter { it != client }) { client = it }
+        )
+    }
 
-            OutlinedTextField(project, { project = it }, label = { Text("Proyek (kosong = Lain-lain)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Suggestions(projectSuggestions(client).filter { it != project }) { project = it }
-
-            OutlinedTextField(title, { title = it }, label = { Text("Task") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-
-            Text("Status", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(status == TaskStatus.ON_PROGRESS, { status = TaskStatus.ON_PROGRESS }, label = { Text("On Progress") })
-                FilterChip(status == TaskStatus.DONE, { status = TaskStatus.DONE }, label = { Text("Done") })
+    IosPage(
+        title = if (original == null) "Task Baru" else "Detail Task",
+        leading = { IosTextButton("Batal", onBack) },
+        trailing = { IosTextButton("Simpan", save, enabled = title.isNotBlank(), bold = true) },
+    ) {
+        item {
+            IosSection(footer = "Tulis singkat dengan gaya laporan, mis. “Perbaikan halaman login”.") {
+                IosField(title, { title = it }, "Judul task", singleLine = false, minLines = 2, divider = false)
             }
-
-            Text("Target selesai", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showPicker = true }) {
-                    Text(due?.let { formatDate(it) } ?: "Pilih tanggal")
+        }
+        item {
+            IosSection(header = "Klien") {
+                IosField(client, { client = it }, "mis. IAI", divider = false)
+            }
+            SuggestionPills(clientSuggestions, selected = client) { client = it }
+        }
+        item {
+            IosSection(header = "Proyek", footer = if (projectSuggestions(client).isEmpty()) "Kosongkan untuk masuk ke “Lain-lain”." else null) {
+                IosField(project, { project = it }, "mis. IAI Lounge", divider = false)
+            }
+            SuggestionPills(projectSuggestions(client), selected = project) { project = it }
+        }
+        item {
+            IosSection(header = "Status") {
+                IosSegmented(
+                    listOf("On Progress", "Done"),
+                    if (status == TaskStatus.DONE) 1 else 0,
+                    { status = if (it == 1) TaskStatus.DONE else TaskStatus.ON_PROGRESS },
+                    Modifier.padding(12.dp),
+                )
+            }
+        }
+        item {
+            IosSection(header = "Target selesai") {
+                IosRow(
+                    "Tanggal", value = due?.let { formatDate(it) } ?: "Tidak ada", chevron = true,
+                    divider = due != null, onClick = { showPicker = true },
+                )
+                if (due != null) IosRow("Hapus tanggal", titleColor = c.red, divider = false, onClick = { due = null })
+            }
+            val today = LocalDate.now().toEpochDay()
+            val quick = linkedMapOf("Hari ini" to today, "Besok" to today + 1, "Lusa" to today + 2, "Minggu depan" to today + 7)
+            SuggestionPills(quick.keys.toList(), selected = quick.entries.firstOrNull { it.value == due }?.key) { due = quick[it] }
+        }
+        if (original != null) {
+            item {
+                IosSection {
+                    IosRow("Hapus Task", titleColor = c.red, divider = false, onClick = { onDelete(original) })
                 }
-                if (due != null) TextButton(onClick = { due = null }) { Text("Hapus") }
             }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val today = LocalDate.now().toEpochDay()
-                SuggestionChip({ due = today }, label = { Text("Hari ini") })
-                SuggestionChip({ due = today + 1 }, label = { Text("Besok") })
-                SuggestionChip({ due = today + 7 }, label = { Text("Minggu depan") })
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Button(
-                enabled = title.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    val base = original ?: Task(title = title)
-                    val completedAt = when {
-                        status == TaskStatus.DONE && base.status != TaskStatus.DONE -> System.currentTimeMillis()
-                        status == TaskStatus.DONE -> base.completedAt ?: System.currentTimeMillis()
-                        else -> null
-                    }
-                    onSave(
-                        base.copy(
-                            client = client.trim(), project = project.trim(), title = title.trim(),
-                            status = status, dueEpochDay = due, completedAt = completedAt,
-                        )
-                    )
-                },
-            ) { Text("Simpan") }
         }
     }
 
@@ -135,21 +118,14 @@ fun TaskEditScreen(
         )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
+            colors = DatePickerDefaults.colors(containerColor = c.cell),
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { due = pickerMillisToEpochDay(it) }
                     showPicker = false
-                }) { Text("OK") }
+                }) { Text("Pilih") }
             },
             dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Batal") } },
-        ) { DatePicker(state) }
-    }
-}
-
-@Composable
-private fun Suggestions(items: List<String>, onPick: (String) -> Unit) {
-    if (items.isEmpty()) return
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.take(10).forEach { SuggestionChip({ onPick(it) }, label = { Text(it) }) }
+        ) { DatePicker(state, colors = DatePickerDefaults.colors(containerColor = c.cell), showModeToggle = false) }
     }
 }
