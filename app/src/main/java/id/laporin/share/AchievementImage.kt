@@ -39,7 +39,7 @@ object AchievementImage {
 
     fun stats(tasks: List<Task>, style: ReportStyle, now: Long = System.currentTimeMillis(), days: Int = 7): AchievementStats {
         val since = now - days * 86_400_000L
-        val mine = tasks.filter { !it.deleted && !style.isHidden(it.clientKey(), it.projectKey()) }
+        val mine = tasks.filter { !it.deleted && !style.hides(it) }
         val done = mine.filter { it.status == TaskStatus.DONE && (it.completedAt ?: 0) >= since }
         val progress = mine.filter { it.status == TaskStatus.ON_PROGRESS }
         val zone = ZoneId.systemDefault()

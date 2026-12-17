@@ -38,6 +38,9 @@ fun TaskEditScreen(
     onSave: (Task) -> Unit,
     onDelete: (Task) -> Unit,
     onBack: () -> Unit,
+    hiddenFromReport: (String) -> Boolean = { false },
+    parentHidden: (client: String, project: String) -> Boolean = { _, _ -> false },
+    onHiddenChange: (taskId: String, hidden: Boolean) -> Unit = { _, _ -> },
 ) {
     val c = Ios.colors
     var client by remember { mutableStateOf(original?.client ?: prefillClient) }
@@ -47,9 +50,11 @@ fun TaskEditScreen(
     var due by remember { mutableStateOf(if (original != null) original.dueEpochDay else prefillDue) }
     var showPicker by remember { mutableStateOf(false) }
     var pinned by remember { mutableStateOf(original?.pinned ?: false) }
+    var inReport by remember { mutableStateOf(original?.let { !hiddenFromReport(it.id) } ?: true) }
 
     val save = {
         val base = original ?: Task(title = title)
+        onHiddenChange(base.id, !inReport)
         val completedAt = when {
             status == TaskStatus.DONE && base.status != TaskStatus.DONE -> System.currentTimeMillis()
             status == TaskStatus.DONE -> base.completedAt ?: System.currentTimeMillis()
@@ -95,11 +100,22 @@ fun TaskEditScreen(
                 )
             }
         }
-        item {
+        item { androidx.compose.foundation.layout.Column {
             IosSection {
-                id.laporin.ui.ios.IosSwitchRow("Sematkan di atas", pinned, { pinned = it }, divider = false)
+                id.laporin.ui.ios.IosSwitchRow("Sematkan di atas", pinned, { pinned = it })
+                id.laporin.ui.ios.IosSwitchRow("Masukkan ke laporan", inReport, { inReport = it }, divider = false)
             }
-        }
+            val parentOff = parentHidden(
+                client.trim().ifBlank { id.laporin.report.NO_CLIENT },
+                project.trim().ifBlank { id.laporin.report.MISC_PROJECT },
+            )
+            if (parentOff && inReport) {
+                id.laporin.ui.ios.IosFootnote(
+                    "Klien atau proyek task ini sedang disembunyikan, jadi task ini tetap tidak muncul di laporan.",
+                    Modifier.padding(horizontal = 32.dp, vertical = 6.dp),
+                )
+            }
+        } }
         item {
             IosSection(header = "Target selesai") {
                 IosRow(

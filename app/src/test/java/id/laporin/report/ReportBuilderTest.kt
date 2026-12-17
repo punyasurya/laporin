@@ -92,7 +92,7 @@ class ReportStyleTest {
     fun styleRoundTripsThroughJson() {
         val s = ReportStyle(
             showTitle = true, bullet = Bullet.DOT, excludedClients = setOf("A", "B"),
-            excludedProjects = setOf(ReportStyle.projectId("IAI", "FINAI")),
+            excludedProjects = setOf(ReportStyle.projectId("IAI", "FINAI")), excludedTasks = setOf("t1"),
         )
         assertEquals(s, ReportStyle.fromJson(s.toJson()))
     }
@@ -109,5 +109,14 @@ class ReportStyleTest {
         assertEquals(false, report.contains("Bug Fix POS"))
         assertEquals(true, report.contains("Redesign UI"))
         assertEquals(true, report.contains("Proyek sama nama"))
+    }
+
+    @Test
+    fun hiddenTaskIsLeftOut() {
+        val hidden = Task(client = "IAI", project = "IAI Lounge", title = "Rahasia", createdAt = 1)
+        val shown = Task(client = "IAI", project = "IAI Lounge", title = "Redesign UI", createdAt = 2)
+        val report = ReportBuilder.build(listOf(hidden, shown), now, style = ReportStyle(excludedTasks = setOf(hidden.id)))
+        assertEquals(false, report.contains("Rahasia"))
+        assertEquals(true, report.contains("Redesign UI"))
     }
 }

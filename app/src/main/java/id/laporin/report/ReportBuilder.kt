@@ -30,7 +30,7 @@ object ReportBuilder {
     fun relevant(tasks: List<Task>, nowMillis: Long, days: Int, style: ReportStyle): List<Task> {
         val since = nowMillis - days * 24L * 60 * 60 * 1000
         return tasks.filter { t ->
-            !t.deleted && !style.isHidden(t.clientKey(), t.projectKey()) && when (t.status) {
+            !t.deleted && !style.hides(t) && when (t.status) {
                 TaskStatus.ON_PROGRESS -> true
                 TaskStatus.DONE -> (t.completedAt ?: t.updatedAt) >= since
             }

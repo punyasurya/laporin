@@ -123,11 +123,11 @@ fun ReportTab(vm: TaskViewModel, onHistory: () -> Unit) {
                 IosRow("Riwayat laporan", value = history.size.toString(), chevron = true, divider = false, onClick = onHistory)
             }
         }
-        val hiddenCount = style.excludedClients.size + style.excludedProjects.size
+        val hiddenCount = style.hiddenCount
         if (hiddenCount > 0) {
             item {
-                IosSection(footer = "Atur dari tab Task: buka rak atau map, lalu ketuk ikon mata di kanan atas.") {
-                    IosRow("Disembunyikan dari laporan", value = "$hiddenCount klien/proyek", divider = false)
+                IosSection(footer = "Atur dari tab Task: buka rak atau map lalu ketuk ikon mata di kanan atas, atau buka detail task.") {
+                    IosRow("Disembunyikan dari laporan", value = "$hiddenCount item", divider = false)
                 }
             }
         }
@@ -160,7 +160,7 @@ fun ReportTab(vm: TaskViewModel, onHistory: () -> Unit) {
                 IosSwitchRow("Tampilkan target tanggal", style.showDue, { set(style.copy(showDue = it)) })
                 IosSwitchRow("Tampilkan bagian kosong (-)", style.showEmptySection, { set(style.copy(showEmptySection = it)) })
                 IosRow("Kembalikan format awal", titleColor = c.red, divider = false, onClick = {
-                    set(ReportStyle(excludedClients = style.excludedClients, excludedProjects = style.excludedProjects))
+                    set(style.resetFormat())
                 })
             }
         }

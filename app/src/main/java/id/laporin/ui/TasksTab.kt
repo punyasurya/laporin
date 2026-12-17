@@ -161,6 +161,7 @@ fun TasksTab(
                 onDelete = { onDelete(listOf(it)) },
                 onPin = onPin,
                 onDeleteDone = { done -> pendingDelete = "task yang sudah Done" to done },
+                isTaskHidden = { it.id in reportStyle.excludedTasks },
                 clientHidden = c in reportStyle.excludedClients,
                 projectHidden = ReportStyle.projectId(c, p) in reportStyle.excludedProjects,
                 onToggleHidden = { toggleProject(c, p) },
@@ -459,6 +460,7 @@ private fun TasksPage(
     onDelete: (Task) -> Unit,
     onDeleteDone: (List<Task>) -> Unit,
     onPin: (Task) -> Unit,
+    isTaskHidden: (Task) -> Boolean,
     clientHidden: Boolean,
     projectHidden: Boolean,
     onToggleHidden: () -> Unit,
@@ -527,8 +529,12 @@ private fun TasksPage(
                             subtitleColor = if (due != null && isOverdue(due)) c.red else null,
                             leading = { IosCheckCircle(done, { onToggle(task) }, color = accent) },
                             divider = i < shown.lastIndex,
-                            trailing = if (task.pinned) {
-                                { Icon(Icons.Rounded.PushPin, "Disematkan", tint = c.orange, modifier = Modifier.size(16.dp)) }
+                            trailing = if (task.pinned || isTaskHidden(task)) {
+                                {
+                                    if (isTaskHidden(task)) Icon(Icons.Rounded.VisibilityOff, "Tidak masuk laporan", tint = c.secondaryLabel, modifier = Modifier.size(16.dp))
+                                    if (task.pinned && isTaskHidden(task)) Spacer(Modifier.width(6.dp))
+                                    if (task.pinned) Icon(Icons.Rounded.PushPin, "Disematkan", tint = c.orange, modifier = Modifier.size(16.dp))
+                                }
                             } else null,
                             onClick = { onOpen(task) },
                         )

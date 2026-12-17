@@ -29,8 +29,18 @@ data class ReportStyle(
     val excludedClients: Set<String> = emptySet(),
     /** Proyek yang disembunyikan, kunci "klien/proyek" (lihat [projectId]). */
     val excludedProjects: Set<String> = emptySet(),
+    /** Id task yang disembunyikan satu per satu. */
+    val excludedTasks: Set<String> = emptySet(),
 ) {
     fun isHidden(client: String, project: String) = client in excludedClients || projectId(client, project) in excludedProjects
+
+    /** Task tidak masuk laporan: disembunyikan sendiri, atau proyek/kliennya disembunyikan. */
+    fun hides(t: id.laporin.data.Task) = t.id in excludedTasks || isHidden(t.clientKey(), t.projectKey())
+
+    val hiddenCount get() = excludedClients.size + excludedProjects.size + excludedTasks.size
+
+    /** Pertahankan semua pilihan sembunyikan saat format dikembalikan ke awal. */
+    fun resetFormat() = ReportStyle(excludedClients = excludedClients, excludedProjects = excludedProjects, excludedTasks = excludedTasks)
 
     fun toJson(): String = JSONObject()
         .put("showTitle", showTitle).put("titleText", titleText).put("titlePeriod", titlePeriod)
@@ -39,6 +49,7 @@ data class ReportStyle(
         .put("bullet", bullet.name).put("separator", separator.name).put("showDue", showDue)
         .put("showEmptySection", showEmptySection).put("excludedClients", JSONArray(excludedClients.toList()))
         .put("excludedProjects", JSONArray(excludedProjects.toList()))
+        .put("excludedTasks", JSONArray(excludedTasks.toList()))
         .toString()
 
     companion object {
@@ -64,6 +75,7 @@ data class ReportStyle(
                     showEmptySection = j.optBoolean("showEmptySection", d.showEmptySection),
                     excludedClients = j.optJSONArray("excludedClients")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
                     excludedProjects = j.optJSONArray("excludedProjects")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+                    excludedTasks = j.optJSONArray("excludedTasks")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
                 )
             }.getOrDefault(ReportStyle())
         }

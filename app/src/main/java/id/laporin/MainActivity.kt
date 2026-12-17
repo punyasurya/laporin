@@ -227,6 +227,14 @@ private fun LaporinNav(pendingAction: String?, pendingTab: Int?, consumed: () ->
                 onSave = { vm.save(it); nav.popBackStack() },
                 onDelete = { vm.delete(it); nav.popBackStack() },
                 onBack = { nav.popBackStack() },
+                hiddenFromReport = { it in reportStyle.excludedTasks },
+                parentHidden = { c, p -> reportStyle.isHidden(c, p) },
+                onHiddenChange = { id, hide ->
+                    val s = vm.reportStyle.value
+                    if (hide != (id in s.excludedTasks)) {
+                        vm.updateStyle(s.copy(excludedTasks = if (hide) s.excludedTasks + id else s.excludedTasks - id))
+                    }
+                },
             )
         }
         composable("search") {
