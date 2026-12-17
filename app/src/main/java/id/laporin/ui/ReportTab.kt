@@ -33,7 +33,6 @@ import id.laporin.report.LabelStyle
 import id.laporin.report.ReportStyle
 import id.laporin.report.SectionLabels
 import id.laporin.report.Separator
-import id.laporin.report.clientKey
 import id.laporin.share.AchievementImage
 import id.laporin.ui.ios.Ios
 import id.laporin.ui.ios.IosAlert
@@ -60,7 +59,6 @@ fun ReportTab(vm: TaskViewModel, onHistory: () -> Unit) {
     var achievement by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val text = manual ?: generated
     val set: (ReportStyle) -> Unit = { vm.updateStyle(it) }
-    val clients = tasks.map { it.clientKey() }.distinct().sortedBy { it.lowercase() }
     val dark = isSystemInDarkTheme()
 
     achievement?.let { bmp ->
@@ -125,16 +123,11 @@ fun ReportTab(vm: TaskViewModel, onHistory: () -> Unit) {
                 IosRow("Riwayat laporan", value = history.size.toString(), chevron = true, divider = false, onClick = onHistory)
             }
         }
-        if (clients.isNotEmpty()) {
+        val hiddenCount = style.excludedClients.size + style.excludedProjects.size
+        if (hiddenCount > 0) {
             item {
-                IosSection(header = "Klien di laporan", footer = "Klien yang dimatikan tidak muncul di laporan maupun gambar pencapaian.") {
-                    clients.forEachIndexed { i, name ->
-                        IosSwitchRow(
-                            name, name !in style.excludedClients,
-                            { on -> set(style.copy(excludedClients = if (on) style.excludedClients - name else style.excludedClients + name)) },
-                            divider = i < clients.lastIndex,
-                        )
-                    }
+                IosSection(footer = "Atur dari tab Task: buka rak atau map, lalu ketuk ikon mata di kanan atas.") {
+                    IosRow("Disembunyikan dari laporan", value = "$hiddenCount klien/proyek", divider = false)
                 }
             }
         }
@@ -167,7 +160,7 @@ fun ReportTab(vm: TaskViewModel, onHistory: () -> Unit) {
                 IosSwitchRow("Tampilkan target tanggal", style.showDue, { set(style.copy(showDue = it)) })
                 IosSwitchRow("Tampilkan bagian kosong (-)", style.showEmptySection, { set(style.copy(showEmptySection = it)) })
                 IosRow("Kembalikan format awal", titleColor = c.red, divider = false, onClick = {
-                    set(ReportStyle(excludedClients = style.excludedClients))
+                    set(ReportStyle(excludedClients = style.excludedClients, excludedProjects = style.excludedProjects))
                 })
             }
         }

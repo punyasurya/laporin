@@ -35,6 +35,9 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import id.laporin.report.ReportStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,7 +100,18 @@ fun TasksTab(
     onSearch: () -> Unit,
     onMic: () -> Unit,
     onTypeCommand: () -> Unit,
+    reportStyle: ReportStyle,
+    onStyle: (ReportStyle) -> Unit,
 ) {
+    fun toggleClient(name: String) {
+        val set = reportStyle.excludedClients
+        onStyle(reportStyle.copy(excludedClients = if (name in set) set - name else set + name))
+    }
+    fun toggleProject(client: String, project: String) {
+        val id = ReportStyle.projectId(client, project)
+        val set = reportStyle.excludedProjects
+        onStyle(reportStyle.copy(excludedProjects = if (id in set) set - id else set + id))
+    }
     var pendingDelete by remember { mutableStateOf<Pair<String, List<Task>>?>(null) }
     pendingDelete?.let { (label, items) ->
         IosDeleteConfirm(
@@ -131,11 +145,15 @@ fun TasksTab(
                 tasks, onPick = { client = it }, onTypeCommand = onTypeCommand, onSearch = onSearch, bottomBar = bottom,
                 onLongPress = { name -> pendingDelete = "rak $name" to tasks.filter { it.clientKey() == name } },
                 onPickTask = onOpen,
+                isHidden = { it in reportStyle.excludedClients },
             )
             p == null -> FoldersPage(
                 c, tasks.filter { it.clientKey() == c },
                 onBack = { client = null }, onPick = { project = it }, bottomBar = bottom,
                 onLongPress = { name -> pendingDelete = "map $name" to tasks.filter { it.clientKey() == c && it.projectKey() == name } },
+                hidden = c in reportStyle.excludedClients,
+                onToggleHidden = { toggleClient(c) },
+                isProjectHidden = { reportStyle.isHidden(c, it) },
             )
             else -> TasksPage(
                 c, p, tasks.filter { it.clientKey() == c && it.projectKey() == p },
@@ -143,6 +161,9 @@ fun TasksTab(
                 onDelete = { onDelete(listOf(it)) },
                 onPin = onPin,
                 onDeleteDone = { done -> pendingDelete = "task yang sudah Done" to done },
+                clientHidden = c in reportStyle.excludedClients,
+                projectHidden = ReportStyle.projectId(c, p) in reportStyle.excludedProjects,
+                onToggleHidden = { toggleProject(c, p) },
             )
         }
     }
@@ -182,6 +203,7 @@ private fun ShelvesPage(
     bottomBar: @Composable () -> Unit,
     onLongPress: (String) -> Unit,
     onPickTask: (Task) -> Unit,
+    isHidden: (String) -> Boolean,
 ) {
     val c = Ios.colors
     val now = System.currentTimeMillis()
@@ -239,7 +261,7 @@ private fun ShelvesPage(
                 )
             }
             clients.forEach { (name, items) ->
-                item(key = "shelf_$name") { ShelfCard(name, items, { onPick(name) }, { onLongPress(name) }) }
+                item(key = "shelf_$name") { ShelfCard(name, items, isHidden(name), { onPick(name) }, { onLongPress(name) }) }
             }
             item(key = "hint") { IosFootnote("Tekan lama sebuah rak untuk menghapusnya.", center = true) }
         }
@@ -258,7 +280,7 @@ private fun StatTile(label: String, value: Int, color: Color, modifier: Modifier
 /** Kartu rak: nama klien, ringkasan, lalu deretan "ordner" proyek berdiri di atas papan rak. */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ShelfCard(name: String, tasks: List<Task>, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfCard(name: String, tasks: List<Task>, hidden: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val c = Ios.colors
     val projects = tasks.groupBy { it.projectKey() }.toList().sortedBy { it.first.lowercase() }
@@ -275,9 +297,15 @@ private fun ShelfCard(name: String, tasks: List<Task>, onClick: () -> Unit, onLo
             Box(Modifier.size(10.dp).clip(CircleShape).background(accent))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, style = IosType.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, style = IosType.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (hidden) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Rounded.VisibilityOff, "Disembunyikan dari laporan", tint = c.secondaryLabel, modifier = Modifier.size(16.dp))
+                    }
+                }
                 Text(
-                    "${projects.size} proyek · $open berjalan",
+                    if (hidden) "${projects.size} proyek · $open berjalan · tidak masuk laporan" else "${projects.size} proyek · $open berjalan",
                     style = IosType.footnote, color = c.secondaryLabel,
                 )
             }
@@ -331,6 +359,9 @@ private fun FoldersPage(
     onPick: (String) -> Unit,
     bottomBar: @Composable () -> Unit,
     onLongPress: (String) -> Unit,
+    hidden: Boolean,
+    onToggleHidden: () -> Unit,
+    isProjectHidden: (String) -> Boolean,
 ) {
     val projects = tasks.groupBy { it.projectKey() }.toList()
         .sortedWith(compareBy<Pair<String, List<Task>>> { it.first == MISC_PROJECT }.thenBy { it.first.lowercase() })
@@ -338,9 +369,13 @@ private fun FoldersPage(
     IosPage(
         title = client,
         leading = { IosBackButton("Task", onBack) },
+        trailing = { ReportVisibilityButton(hidden, onToggleHidden) },
         bottomPadding = 16.dp,
         bottomBar = bottomBar,
     ) {
+        if (hidden) {
+            item(key = "hidden") { HiddenBanner("Klien ini tidak dimasukkan ke laporan. Ketuk ikon mata di kanan atas untuk menampilkannya lagi.") }
+        }
         if (projects.isEmpty()) {
             item { IosFootnote("Belum ada proyek di rak ini.", Modifier.padding(top = 40.dp), center = true) }
         }
@@ -351,7 +386,7 @@ private fun FoldersPage(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     row.forEach { (name, items) ->
-                        Folder(name, items, colorFor(client + name), Modifier.weight(1f), { onPick(name) }, { onLongPress(name) })
+                        Folder(name, items, colorFor(client + name), isProjectHidden(name), Modifier.weight(1f), { onPick(name) }, { onLongPress(name) })
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -366,7 +401,7 @@ private fun FoldersPage(
 /** Map berkas: tab di kiri atas, badan map berwarna, isi nama & progres. */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun Folder(name: String, tasks: List<Task>, color: Color, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun Folder(name: String, tasks: List<Task>, color: Color, hidden: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val open = tasks.count { it.status == TaskStatus.ON_PROGRESS }
     val done = tasks.size - open
@@ -387,9 +422,16 @@ private fun Folder(name: String, tasks: List<Task>, color: Color, modifier: Modi
                 .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.85f))))
                 .padding(14.dp),
         ) {
-            Text(
-                name, style = IosType.headline, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    name, style = IosType.headline, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (hidden) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Rounded.VisibilityOff, "Disembunyikan dari laporan", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
+                }
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 if (late > 0) "$open berjalan · $late terlambat" else "$open berjalan · $done selesai",
@@ -417,6 +459,9 @@ private fun TasksPage(
     onDelete: (Task) -> Unit,
     onDeleteDone: (List<Task>) -> Unit,
     onPin: (Task) -> Unit,
+    clientHidden: Boolean,
+    projectHidden: Boolean,
+    onToggleHidden: () -> Unit,
 ) {
     val c = Ios.colors
     var filter by rememberSaveable(client, project) { mutableIntStateOf(0) }
@@ -435,9 +480,18 @@ private fun TasksPage(
     IosPage(
         title = project,
         leading = { IosBackButton(client, onBack) },
+        trailing = { ReportVisibilityButton(projectHidden || clientHidden, onToggleHidden) },
         bottomPadding = 16.dp,
         bottomBar = bottomBar,
     ) {
+        if (projectHidden || clientHidden) {
+            item(key = "hidden") {
+                HiddenBanner(
+                    if (projectHidden) "Proyek ini tidak dimasukkan ke laporan. Ketuk ikon mata di kanan atas untuk menampilkannya lagi."
+                    else "Seluruh klien $client sedang disembunyikan dari laporan. Tampilkan lagi dari halaman klien.",
+                )
+            }
+        }
         item(key = "badge") {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
@@ -497,3 +551,29 @@ private fun TasksPage(
     }
 }
 
+
+/** Tombol mata di kanan atas: tampilkan/sembunyikan dari laporan mingguan. */
+@Composable
+private fun ReportVisibilityButton(hidden: Boolean, onToggle: () -> Unit) {
+    val c = Ios.colors
+    IosIconButton(
+        if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+        if (hidden) "Tampilkan di laporan" else "Sembunyikan dari laporan",
+        onToggle,
+        tint = if (hidden) c.secondaryLabel else c.blue,
+    )
+}
+
+@Composable
+private fun HiddenBanner(text: String) {
+    val c = Ios.colors
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp)).background(c.fill).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.VisibilityOff, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = IosType.footnote, color = c.secondaryLabel)
+    }
+}

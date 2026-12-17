@@ -27,16 +27,23 @@ data class ReportStyle(
     val showDue: Boolean = false,
     val showEmptySection: Boolean = false,
     val excludedClients: Set<String> = emptySet(),
+    /** Proyek yang disembunyikan, kunci "klien/proyek" (lihat [projectId]). */
+    val excludedProjects: Set<String> = emptySet(),
 ) {
+    fun isHidden(client: String, project: String) = client in excludedClients || projectId(client, project) in excludedProjects
+
     fun toJson(): String = JSONObject()
         .put("showTitle", showTitle).put("titleText", titleText).put("titlePeriod", titlePeriod)
         .put("groupByClient", groupByClient).put("boldProject", boldProject)
         .put("sectionStyle", sectionStyle.name).put("labels", labels.name).put("sectionEmoji", sectionEmoji)
         .put("bullet", bullet.name).put("separator", separator.name).put("showDue", showDue)
         .put("showEmptySection", showEmptySection).put("excludedClients", JSONArray(excludedClients.toList()))
+        .put("excludedProjects", JSONArray(excludedProjects.toList()))
         .toString()
 
     companion object {
+        fun projectId(client: String, project: String) = "$client/$project"
+
         fun fromJson(s: String?): ReportStyle {
             if (s.isNullOrBlank()) return ReportStyle()
             return runCatching {
@@ -56,6 +63,7 @@ data class ReportStyle(
                     showDue = j.optBoolean("showDue", d.showDue),
                     showEmptySection = j.optBoolean("showEmptySection", d.showEmptySection),
                     excludedClients = j.optJSONArray("excludedClients")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+                    excludedProjects = j.optJSONArray("excludedProjects")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
                 )
             }.getOrDefault(ReportStyle())
         }

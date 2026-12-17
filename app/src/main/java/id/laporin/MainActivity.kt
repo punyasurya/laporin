@@ -122,6 +122,7 @@ private fun LaporinNav(pendingAction: String?, pendingTab: Int?, consumed: () ->
     var typing by remember { mutableStateOf(false) }
     var showOnboarding by remember { mutableStateOf(!vm.settings.onboarded) }
     val lastDeleted by vm.lastDeleted.collectAsStateWithLifecycle()
+    val reportStyle by vm.reportStyle.collectAsStateWithLifecycle()
     val lastDeletedMeeting by meetingVm.lastDeleted.collectAsStateWithLifecycle()
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -184,6 +185,8 @@ private fun LaporinNav(pendingAction: String?, pendingTab: Int?, consumed: () ->
                             onSearch = { nav.navigate("search") },
                             onMic = startListening,
                             onTypeCommand = { typing = true },
+                            reportStyle = reportStyle,
+                            onStyle = { vm.updateStyle(it) },
                         )
                         1 -> CalendarTab(
                             tasks = tasks,
